@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import "./ui.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,6 +22,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </Link>
             <nav aria-label="Navigation principale">
               <Link href="/#parcours">Les exercices</Link>
+              <Link href="/da" className="da-nav-link" title="Direction artistique">DA</Link>
               <a href="https://github.com/bounis67/tapotam" className="source-link">GitHub</a>
             </nav>
           </div>

@@ -34,6 +34,8 @@ h1, h2, h3, p, figure, dl, dd { margin: 0; }
 .masthead nav a { text-decoration: none; }
 .masthead nav a:hover, .back-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 .source-link { border-left: 1px solid var(--rule); padding-left: 26px; }
+.masthead .da-nav-link { padding-inline: 5px; }
+body:has(.da-page) .masthead .da-nav-link { text-decoration: underline; text-decoration-color: var(--coral); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .home { padding-block: clamp(42px, 6vw, 82px) 60px; }
 .feature { display: grid; grid-template-columns: 1fr 1fr; gap: clamp(28px, 5vw, 76px); align-items: center; }
 .feature-copy { padding-block: 4px; }
@@ -126,3 +128,9 @@ h2 { font-size: clamp(1.65rem, 2.5vw, 2.22rem); letter-spacing: -.055em; font-we
   .course-card h3 { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+@media (max-width: 425px) {
+  .masthead nav { gap: 9px; font-size: .86rem; }
+  .masthead .da-nav-link { padding-inline: 1px; }
+  .source-link { padding-left: 9px; }
+  .masthead-inner { gap: 8px; }
+}

@@ -36,6 +36,8 @@ Le navigateur conserve le dernier bilan (exercice, précision, nombre d’erreur
 
 La palette et les styles de l’interface se trouvent dans `src/app/globals.css`. Le parcours pédagogique peut évoluer indépendamment de la direction artistique.
 
+La page [DA de l’application](http://localhost:3000/da) présente la palette, les typographies, les composants interactifs et leurs règles d’usage. Les composants shadcn/ui sont dans `src/components/ui`, avec leur licence MIT. Les variables de thème associées se trouvent dans `src/app/ui.css`.
+
 ## Vérifier une modification
 
 ```sh
