@@ -8,30 +8,40 @@ Depuis la racine du dépôt, ces commandes installent les dépendances et lancen
 
 ```sh
 npm ci
+npm run setup
 npm run dev
 ```
 
-Ouvrir [l’atelier local](http://localhost:3000). Pour servir une compilation de production, utiliser `npm run build` puis `npm start`.
+Ouvrir [l’atelier local](http://127.0.0.1:3000). La commande de préparation crée la configuration locale, génère un secret NextAuth et applique les migrations à la base SQLite. Elle peut être relancée sur une base existante. Les variables attendues figurent dans `.env.example`.
 
-## Le premier parcours
+## Les modes de l’atelier
 
-1. **Échauffement.** Retrouver les repères tactiles F et J avec les index.
-2. **Les bases.** Ajouter D et K et alterner entre les deux mains.
-3. **Entraînement.** Recopier une courte phrase avec des accents et de la ponctuation.
+**Apprendre** propose douze leçons d’AZERTY français. La première explique où poser les dix doigts. Les séries commencent avec F et J, ajoutent D et K, puis introduisent des mots, des accents, la ponctuation et les chiffres. Le clavier indique la touche et le doigt attendus. L’élève peut masquer ce guide.
 
-L’élève peut choisir un exercice ou suivre la séance proposée sur l’accueil. Les corrections comptent dans le calcul de la précision. Après une erreur, la recommandation reprend jusqu’à deux lettres à travailler. Une erreur limitée aux espaces ou à la ponctuation invite à reprendre l’exercice. Une séance réussie fait avancer dans le parcours.
+Chaque leçon comprend une série de repères et une série d’enchaînements. La validation demande les deux textes exacts et au moins 90 % de précision. Le serveur rapporte la longueur des deux modèles à cette longueur augmentée du nombre de frappes erronées. Les lettres à reprendre reviennent avec une touche de contraste.
 
-Le navigateur conserve le dernier bilan (exercice, précision, nombre d’erreurs et lettres à revoir). La saisie de l’élève reste dans le champ de l’exercice. Cette première version fonctionne sans compte.
+Le tableau de bord propose d’abord la révision échue la plus ancienne, puis la prochaine leçon débloquée. Les rappels sont prévus à J+3, J+7 et J+30 après la première validation. Une révision manquée reste à faire. Si l’élève reprend en retard, les intervalles restants repartent du rappel effectivement réussi (4 puis 23 jours). Un entraînement anticipé conserve l’échéance. Les échéances sont calculées en jours calendaires UTC.
+
+**Libre** propose des phrases françaises et donne un bilan de précision. Les anciens échauffements et leur dernier bilan local y restent accessibles. **Jouer** tire cinq mots au sort et attribue un point par mot réussi du premier coup. Ces deux modes sont accessibles sans compte et indépendants du parcours.
+
+## Comptes et données
+
+L’inscription demande un e-mail et un mot de passe. NextAuth 4 gère la connexion et la session dans un cookie chiffré. Son fournisseur Credentials vérifie le mot de passe auprès des utilisateurs stockés par Prisma. Les mots de passe sont hachés avec scrypt et un sel aléatoire individuel.
+
+Prisma conserve les tentatives et les échéances par utilisateur. Le serveur reçoit le modèle terminé et le nombre d’erreurs par caractère attendu. Les caractères saisis par erreur et la position physique des mains ne sont pas enregistrés.
+
+Pour héberger l’instance officielle, configurer `NEXTAUTH_URL` avec l’URL HTTPS publique, un `NEXTAUTH_SECRET` propre à l’instance et `DATABASE_URL` vers un fichier SQLite sur un volume persistant. Appliquer les migrations avec `npm run db:migrate`, compiler avec `npm run build` puis lancer `npm start`.
 
 ## Organisation
 
 | Emplacement | Rôle |
 | --- | --- |
 | `src/app/` | Pages de l’atelier, navigation, métadonnées et styles. |
-| `src/features/practice/lessons.ts` | Contenu des exercices et choix de la prochaine séance. |
-| `src/features/practice/scoring.ts` | Calcul de la précision et des lettres à revoir. |
-| `src/features/practice/progress.ts` | Lecture et sauvegarde du dernier bilan dans le navigateur. |
-| `src/features/practice/*.tsx` | Proposition de séance, saisie et restitution du bilan. |
+| `src/features/learn/` | Leçons, clavier guidé, validation et calendrier des rappels. |
+| `src/features/account/` | Formulaires, inscription et vérification des identifiants. |
+| `prisma/` | Schéma et migrations des comptes, tentatives et acquis. |
+| `src/features/play/` | Frappe libre et défi des cinq mots. |
+| `src/features/practice/` | Échauffements locaux et mesure des erreurs de frappe. |
 | `tests/` | Vérification du calcul des erreurs et des recommandations. |
 
 La palette et les styles de l’interface se trouvent dans `src/app/globals.css`. Le parcours pédagogique peut évoluer indépendamment de la direction artistique.

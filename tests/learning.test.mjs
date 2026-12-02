@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { course, lessonLines } from "../src/features/learn/curriculum.ts";
+import { advance, nextLesson, unlocked } from "../src/features/learn/schedule.ts";
+import { grade } from "../src/features/learn/grading.ts";
+
+const day = (n) => new Date(Date.UTC(2026, 11, 2 + n, 12));
+const calendar = (d) => d?.toISOString().slice(0, 10);
+const acquired = () => advance(null, "initial", 0, true, day(0));
+const ids = course.map((lesson) => lesson.id);
+
+test("J+3, J+7 et J+30, puis fin des rappels", () => {
+  let state = acquired();
+  for (const [step, elapsed] of [3, 7, 30].entries()) {
+    assert.equal(calendar(state.nextReviewAt), calendar(day(elapsed)));
+    state = advance(state, "review", step, true, day(elapsed));
+  }
+  assert.equal(state.reviewCount, 3);
+  assert.equal(state.nextReviewAt, null);
+});
+
+test("Un essai anticipé, échoué ou déjà validé ne fait pas avancer les rappels", () => {
+  const state = acquired();
+  assert.deepEqual(advance(state, "practice", 0, true, day(1)), state);
+  assert.deepEqual(advance(state, "review", 0, false, day(4)), state);
+  const recalled = advance(state, "review", 0, true, day(10));
+  assert.equal(calendar(recalled.nextReviewAt), calendar(day(14)));
+  assert.deepEqual(advance(recalled, "review", 0, true, day(14)), recalled);
+});
+
+test("Une révision échue est proposée avant une nouvelle leçon", () => {
+  const states = [{ ...acquired(), lessonId: ids[0], weakKeys: "j", lastAccuracy: 96 }];
+  assert.equal(nextLesson(ids, states, day(1)).id, ids[1]);
+  assert.deepEqual(nextLesson(ids, states, day(3)), { id: ids[0], reason: "review" });
+  assert.equal(unlocked(ids, ids[2], states), false);
+  assert.equal(unlocked(ids, ids[1], states), true);
+});
+
+test("Une lettre manquée est réintroduite avec une touche de contraste", () => {
+  const [first, second] = lessonLines(course[0], true, "j");
+  assert.match(first, /jj/);
+  assert.match(first, /fj/);
+  assert.equal(second, course[0].recall[1]);
+});
+
+test("Le serveur vérifie les deux textes et calcule les résultats à partir des compteurs", () => {
+  const lines = ["jj ff", "jf fj"];
+  const reports = [{ text: lines[0], errors: { j: 1 } }, { text: lines[1], errors: {} }];
+  assert.deepEqual(grade(lines, reports), { accuracy: 91, mistakes: 1, weakKeys: "j" });
+  assert.equal(grade(lines, reports.slice(1)), null);
+  assert.equal(grade(lines, [{ text: "xx", errors: {} }, reports[1]]), null);
+  assert.equal(grade(lines, [{ text: lines[0], errors: { x: 1 } }, reports[1]]), null);
+  assert.equal(advance(null, "initial", 0, false, day(0)).learnedAt, null);
+});
+
+test("Les textes n’emploient que les caractères déjà introduits dans le parcours", () => {
+  const available = new Set(" ");
+  for (const lesson of course) {
+    for (const ch of lesson.keys.toLowerCase()) available.add(ch);
+    for (const target of [...lesson.lines, ...lesson.recall]) {
+      assert.equal(target, target.trim());
+      for (const ch of target.toLowerCase()) assert.ok(available.has(ch), lesson.id + " : " + ch);
+    }
+  }
+});

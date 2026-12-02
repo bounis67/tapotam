@@ -11,6 +11,8 @@ test("Corriger une faute conserve la première frappe dans la précision", () =>
   const result = summarize(attempt, "echauffement");
   assert.deepEqual(result, { mode: "echauffement", accuracy: 67, mistakes: 1, reviewKeys: ["j"] });
   assert.equal(recommend(result).route, "revision");
+  assert.match(recommend(result).text, /fj/);
+  assert.match(recommend(result).text, /jf/);
 });
 
 test("Remplacer une lettre au milieu ne recompte pas les lettres qui suivent", () => {

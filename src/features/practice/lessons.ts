@@ -58,15 +58,17 @@ export function recommend(last: Result | null): Exercise {
   const [first, second] = last.reviewKeys;
   if (first) {
     const keys = second ? [first, second] : [first];
-    const pair = second ?? first;
+    const pair = second ?? [...lessons[last.mode].text.toLowerCase()].find((key) => key !== first && /^\p{L}$/u.test(key)) ?? first;
     return {
       mode: last.mode,
       route: "revision",
       label: "Révision ciblée",
       title: "Reprends " + keys.map((key) => key.toLocaleUpperCase("fr")).join(" et ") + ".",
       instruction: "Cette courte série reprend les lettres qui t’ont posé problème lors de ta dernière séance.",
-      text: [first + pair, pair + first, first + first, pair + pair, first + pair].join(" "),
-      keys: keys.map((symbol) => ({ symbol: symbol.toLocaleUpperCase("fr"), caption: "À revoir" })),
+      text: [first + first, pair + first, first + pair, pair + pair, first + pair].join(" "),
+      keys: [...new Set([first, pair])].map((symbol) => ({
+        symbol: symbol.toLocaleUpperCase("fr"), caption: keys.includes(symbol) ? "À revoir" : "Point d’appui",
+      })),
     };
   }
   if (last.mistakes > 0) return lessons[last.mode];

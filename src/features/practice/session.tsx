@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { lessons, recommend, type Exercise, type Result, type SessionRoute } from "./lessons";
 import { saveResult, useLastResult } from "./progress";
 import { emptyAttempt, scoreEdit, summarize } from "./scoring";
+import { TypedModel } from "./typed-model";
 
 export function PracticeRoute({ route }: { route: SessionRoute }) {
   const last = useLastResult();
@@ -54,7 +55,7 @@ function Practice({ initialExercise }: { initialExercise: Exercise }) {
           <div><dt>Erreurs corrigées</dt><dd>{result.mistakes}</dd></div>
         </dl>
         <p className="follow-up">Prochaine séance <strong>{recommend(result).title}</strong></p>
-        <Link className="button primary" href="/">Retrouver mon parcours</Link>
+        <Link className="button primary" href="/libre#echauffements">Retrouver mes échauffements</Link>
         <p className="storage-note">
           {saved ? "Ton résultat est enregistré dans ce navigateur." : "Le stockage est indisponible. Ton résultat reste en mémoire dans cet onglet."}
         </p>
@@ -72,14 +73,7 @@ function Practice({ initialExercise }: { initialExercise: Exercise }) {
         <p className="lede">{exercise.instruction}</p>
         <div className="model">
           <p className="field-label">Texte à recopier</p>
-          <p id="modele" className="typed-model">
-            <span className="sr-only">{target}</span>
-            <span aria-hidden="true">{Array.from(target).map((letter, index) => {
-              const status = index >= value.length ? (index === value.length ? "cursor" : "") :
-                (value[index] === letter ? "correct" : "incorrect");
-              return <span key={index} className={status}>{letter}</span>;
-            })}</span>
-          </p>
+          <TypedModel id="modele" text={target} value={value} />
         </div>
         <label className="field-label" htmlFor="frappe">Ta frappe</label>
         <input ref={inputRef} id="frappe" className="typing-input" type="text" lang="fr"

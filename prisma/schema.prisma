@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String           @id @default(cuid())
+  email        String           @unique
+  passwordHash String
+  createdAt    DateTime         @default(now())
+  progress     LessonProgress[]
+  attempts     LessonAttempt[]
+}
+
+model LessonProgress {
+  userId       String
+  lessonId     String
+  learnedAt    DateTime?
+  reviewCount  Int       @default(0)
+  nextReviewAt DateTime?
+  weakKeys     String    @default("")
+  lastAccuracy Int
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, lessonId])
+  @@index([userId, nextReviewAt])
+}
+
+model LessonAttempt {
+  id           String    @id @default(cuid())
+  userId       String
+  lessonId     String
+  kind         String
+  reviewCount  Int
+  firstLine    String
+  secondLine   String
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+  accuracy     Int?
+  mistakes     Int?
+  nextReviewAt DateTime?
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, lessonId, finishedAt])
+}
+
+model AuthLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}

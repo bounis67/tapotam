@@ -8,7 +8,15 @@
   "engines": {
     "node": ">=22.18.0"
   },
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5"
+    }
+  },
   "scripts": {
+    "postinstall": "prisma generate",
+    "setup": "npm run db:migrate",
+    "db:migrate": "node scripts/setup.mjs && prisma migrate deploy",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
@@ -17,18 +25,23 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
+    "@prisma/adapter-libsql": "7.10.1",
+    "@prisma/client": "7.10.1",
     "@fontsource-variable/bricolage-grotesque": "5.3.0",
     "class-variance-authority": "0.7.1",
     "clsx": "2.1.1",
     "geist": "1.9.2",
     "lucide-react": "1.85.0",
     "next": "16.4.6",
+    "next-auth": "4.24.15",
     "radix-ui": "1.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "tailwind-merge": "3.7.3"
   },
   "devDependencies": {
+    "dotenv": "18.0.10",
+    "prisma": "7.10.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "^20",
     "@types/react": "^19",

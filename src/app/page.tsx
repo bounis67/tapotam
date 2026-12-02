@@ -1,32 +1,36 @@
 import Link from "next/link";
-import { NextSession } from "@/features/practice/next-session";
-import { lessons, modes } from "@/features/practice/lessons";
 
-const descriptions = {
-  echauffement: "Retrouve les deux repères de tes index.",
-  bases: "Alterne les mains sur quatre touches.",
-  entrainement: "Écris une phrase avec ses accents.",
-};
-const samples = { echauffement: ["F", "J"], bases: ["D", "F", "J", "K"], entrainement: ["Aa", "é", "."] };
+const paths = [
+  { href: "/apprendre", className: "echauffement", keys: ["F", "J"], title: "Apprendre", description: "Douze leçons guidées et des révisions enregistrées sur ton compte." },
+  { href: "/libre", className: "bases", keys: ["Aa", "é"], title: "Frappe libre", description: "Choisis une phrase et entraîne-toi à ton rythme." },
+  { href: "/jouer", className: "entrainement", keys: ["5"], title: "Le défi des cinq mots", description: "Enchaîne cinq mots et compte ceux réussis du premier coup." },
+];
 
 export default function Home() {
   return (
     <main id="contenu" className="shell home">
-      <NextSession />
-      <section id="parcours" className="course-section" aria-labelledby="course-title">
-        <h2 id="course-title">Les exercices</h2>
-        <div className="course-grid">
-          {modes.map((mode) => (
-            <Link key={mode} className={"course-card " + mode} href={"/seance/" + mode}>
-              <span className="key-sample" aria-hidden="true">
-                {samples[mode].map((key) => <kbd key={key}>{key}</kbd>)}
-              </span>
-              <h3>{lessons[mode].label}</h3>
-              <p>{descriptions[mode]}</p>
-            </Link>
-          ))}
+      <section className="feature" aria-labelledby="home-title">
+        <div className="feature-copy">
+          <p className="eyebrow">L’atelier de frappe</p>
+          <h1 id="home-title">Trouve tes repères.</h1>
+          <p className="lede">Pose tes doigts sur le clavier, découvre les touches deux par deux et retrouve les gestes appris au fil des semaines.</p>
+          <Link className="button primary" href="/apprendre">Ouvrir mon parcours</Link>
         </div>
+        <figure className="key-plate">
+          <figcaption>Première leçon</figcaption><div className="key-pair">
+            <div className="key-figure"><kbd className="big-key tactile">F</kbd><span>Index gauche</span></div>
+            <div className="key-figure"><kbd className="big-key tactile">J</kbd><span>Index droit</span></div>
+          </div>
+        </figure>
       </section>
+      <section id="parcours" className="course-section" aria-labelledby="mode-title">
+        <h2 id="mode-title">À toi de choisir</h2>
+        <div className="course-grid">{paths.map((path) => <Link className={"course-card " + path.className} href={path.href} key={path.href}>
+          <span className="key-sample" aria-hidden="true">{path.keys.map((key) => <kbd key={key}>{key}</kbd>)}</span>
+          <h3>{path.title}</h3><p>{path.description}</p>
+        </Link>)}</div>
+      </section>
+      <footer className="home-foot"><a href="https://github.com/bounis67/tapotam">Code source sur GitHub</a></footer>
     </main>
   );
 }

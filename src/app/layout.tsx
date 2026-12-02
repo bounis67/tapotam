@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
+import { AccountNav } from "@/features/account/nav";
 import "./ui.css";
 import "./globals.css";
+import "./learning.css";
 
 export const metadata: Metadata = {
   title: { default: "Tapotam · L’atelier de frappe", template: "%s · Tapotam" },
@@ -21,9 +23,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span aria-hidden="true" className="brand-key">t</span>tapotam
             </Link>
             <nav aria-label="Navigation principale">
-              <Link href="/#parcours">Les exercices</Link>
+              <Link href="/apprendre">Apprendre</Link>
+              <Link href="/libre">Libre</Link>
+              <Link href="/jouer">Jouer</Link>
               <Link href="/da" className="da-nav-link" title="Direction artistique">DA</Link>
-              <a href="https://github.com/bounis67/tapotam" className="source-link">GitHub</a>
+              <AccountNav />
             </nav>
           </div>
         </header>
