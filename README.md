@@ -47,4 +47,6 @@ npm run build
 
 ## Licence
 
-Le choix de la licence du code de Tapotam est en cours.
+Tu peux installer Tapotam pour toi, le modifier et garder tes changements privés. Tu peux aussi créer un fork de travail sur GitHub et proposer une amélioration au dépôt officiel. Les forks GitHub de ce dépôt public sont visibles. Un clone local te permet de garder tes changements pour toi.
+
+Publier une version indépendante, partager une copie ou héberger l’application pour d’autres personnes est interdit, même gratuitement. L’usage professionnel ou commercial d’une copie est également interdit. [Lire la licence Tapotam](LICENSE).

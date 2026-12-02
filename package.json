@@ -1,6 +1,7 @@
 {
   "name": "tapotam",
   "version": "0.1.0",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "module",
   "description": "Un atelier de dactylographie en français, avec des séances courtes et des révisions ciblées.",
