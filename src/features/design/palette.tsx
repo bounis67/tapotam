@@ -32,7 +32,8 @@ export function Palette() {
         {colors.map((color) => (
           <button type="button" className="swatch" key={color.token}
             style={{ "--chip": "var(" + color.token + ")" } as CSSProperties}
-            aria-label={"Copier " + color.name + " " + color.hex} onClick={() => copy(color)}>
+            title={"Copier " + color.hex} onClick={() => copy(color)}>
+            <span className="sr-only">Copier </span>
             <span className="swatch-ink">
               <span className="copy-glyph">{copied === color.name ? <Check /> : <Copy />}</span>
             </span>

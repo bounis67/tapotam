@@ -1,0 +1,335 @@
+import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { mkdir, mkdtemp, open, readFile, readdir, rename, unlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { join, resolve } from "node:path";
+import { spawn, spawnSync } from "node:child_process";
+import { DatabaseSync } from "node:sqlite";
+import { chromium, expect } from "playwright/test";
+import { course } from "../src/features/learn/curriculum.ts";
+
+const parent = resolve(process.env.TAPOTAM_QA_DIR || ".local/qa");
+await mkdir(parent, { recursive: true });
+const tmp = await mkdtemp(join(parent, "browser-"));
+const socket = createServer();
+await new Promise((r) => socket.listen(0, "127.0.0.1", r));
+const port = socket.address().port;
+await new Promise((r) => socket.close(r));
+const origin = "http://127.0.0.1:" + port;
+const dbFile = join(tmp, "scratch.db");
+const mailDir = join(tmp, "mail");
+const env = {
+  ...process.env,
+  DATABASE_URL: "file:" + dbFile.replaceAll("\\", "/"),
+  NEXTAUTH_URL: origin,
+  NEXTAUTH_SECRET: randomBytes(32).toString("base64url"),
+  SMTP_URL: "",
+  MAIL_FROM: "",
+  TAPOTAM_MAIL_DIR: mailDir,
+  NEXT_TELEMETRY_DISABLED: "1",
+};
+function node(args) {
+  const result = spawnSync(process.execPath, args, { env, windowsHide: true, encoding: "utf8" });
+  if (result.status !== 0) throw Error(result.stderr || "Commande de préparation en échec.");
+}
+node(["scripts/setup.mjs"]);
+node(["node_modules/prisma/build/index.js", "migrate", "deploy"]);
+const log = await open(join(tmp, "server.log"), "w");
+const server = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)],
+  { env, windowsHide: true, stdio: ["ignore", log.fd, log.fd] },
+);
+const db = new DatabaseSync(dbFile);
+const nap = (ms) => new Promise((r) => setTimeout(r, ms));
+let browser;
+async function linkFor(to, part, previous = "") {
+  for (let i = 0; i < 80; i++) {
+    const files = await readdir(mailDir).catch(() => []);
+    for (const file of files.sort().reverse()) {
+      const mail = JSON.parse(await readFile(join(mailDir, file), "utf8"));
+      const link = mail.body.split(/\s+/).find((s) => s.startsWith(origin + "/") && s.includes("#jeton="));
+      if (mail.to === to && mail.subject.includes(part) && link && link !== previous) return link;
+    }
+    await nap(120);
+  }
+  throw Error("Courriel de test manquant : " + part);
+}
+async function auth(page, email, password, signup = false) {
+  await expect(
+    page.getByRole("heading", { name: signup ? "Créer mon compte." : "Me connecter.", exact: true }),
+  ).toBeVisible();
+  await page.getByLabel("Adresse e-mail", { exact: true }).fill(email);
+  await page.getByLabel("Mot de passe", { exact: true }).fill(password);
+  if (signup) await page.getByLabel("Confirmer le mot de passe", { exact: true }).fill(password);
+  await page.getByRole("button", { name: signup ? "Créer mon compte" : "Me connecter", exact: true }).click();
+}
+async function validateSeries(page, final = false, typo = false) {
+  const field = page.getByLabel("Ta frappe", { exact: true });
+  if (typo) {
+    await field.pressSequentially("x");
+    await expect(field).toHaveAttribute("aria-invalid", "true");
+    await field.press("Backspace");
+  }
+  await field.fill(await page.locator("#learn-model .sr-only").innerText());
+  await page
+    .getByRole("button", { name: final ? "Enregistrer mon bilan" : "Valider la série", exact: true })
+    .click();
+}
+async function finishThree(page) {
+  for (let i = 0; i < 3; i++) {
+    await expect(page.locator(".phase-label")).toContainText("Série " + (i + 1) + " sur 3");
+    await validateSeries(page, i === 2);
+  }
+  await expect(page.getByRole("heading", { name: "Objectif atteint." })).toBeVisible();
+}
+try {
+  let ready = false;
+  for (let i = 0; i < 100; i++) {
+    if (server.exitCode !== null) throw Error("Serveur de test arrêté.");
+    try {
+      ready = (await fetch(origin)).ok;
+    } catch {}
+    if (ready) break;
+    await nap(200);
+  }
+  assert(ready);
+  browser = await chromium.launch({
+    headless: true,
+    channel: process.env.TAPOTAM_BROWSER_CHANNEL || (process.platform === "win32" ? "chrome" : undefined),
+  });
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 940 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(18000);
+  await page.goto(origin);
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("regarder");
+  for (const key of ["J", "J", "F", "F"])
+    await page.getByRole("button", { name: "Taper " + key, exact: true }).click();
+  await expect(page.locator(".desk-caption")).toContainText("réussie");
+  await page.screenshot({ path: join(tmp, "accueil.png"), fullPage: true });
+  const email = "eleve-" + randomBytes(4).toString("hex") + "@example.invalid";
+  const pass = randomBytes(18).toString("hex"),
+    newPass = randomBytes(18).toString("hex"),
+    lastPass = randomBytes(18).toString("hex");
+  await page.goto(origin + "/apprendre/les-reperes");
+  await expect(page).toHaveURL(/\/connexion\?/);
+  await page.getByRole("link", { name: "Créer mon compte", exact: true }).click();
+  await auth(page, email, pass, true);
+  await expect(page).toHaveURL(origin + "/apprendre/les-reperes", { timeout: 30000 });
+  const verify = await linkFor(email, "Confirme ton adresse");
+  const check = await ctx.newPage();
+  await check.goto(origin + "/compte");
+  await rename(mailDir, mailDir + "-held");
+  try {
+    await writeFile(mailDir, "Simulated delivery outage in this isolated test only.");
+    await check.getByRole("button", { name: "Renvoyer le lien" }).click();
+    await expect(check.locator("main [role=alert]")).toContainText("pas pu être envoyé");
+  } finally {
+    await unlink(mailDir);
+    await rename(mailDir + "-held", mailDir);
+  }
+  await check.goto(verify);
+  await check.getByLabel("Mot de passe de ton compte").fill(pass);
+  await check.getByRole("button", { name: "Confirmer mon adresse" }).click();
+  await expect(check.getByRole("status")).toContainText("vérifiée");
+  await check.reload();
+  await check.getByLabel("Mot de passe de ton compte").fill(pass);
+  await check.getByRole("button", { name: "Confirmer mon adresse" }).click();
+  await expect(check.locator("main [role=alert]")).toContainText("déjà été utilisé");
+  await page.getByRole("button", { name: "Commencer la leçon" }).click();
+  await expect(page.locator("#learn-model .sr-only")).toHaveText("jj ff jj ff");
+  await validateSeries(page, false, true);
+  await expect(page.locator(".phase-label")).toContainText("Série 2");
+  await page.reload();
+  await page.getByRole("button", { name: "Reprendre la série 2" }).click();
+  await validateSeries(page);
+  await expect(page.locator(".phase-label")).toContainText("Série 3");
+  await validateSeries(page, true);
+  await expect(page.getByRole("heading", { name: "Objectif atteint." })).toBeVisible();
+  await page.goto(origin + "/apprendre/bilan");
+  await expect(page).toHaveURL(origin + "/apprendre");
+  const first = db
+    .prepare("SELECT reviewCount,nextReviewAt FROM LessonProgress WHERE lessonId='les-reperes'")
+    .get();
+  assert.equal(first.reviewCount, 0);
+  assert(first.nextReviewAt);
+  await page.goto(origin + "/apprendre/les-reperes");
+  await page.getByRole("button", { name: "Commencer la leçon" }).click();
+  await validateSeries(page);
+  await expect(page.locator(".phase-label")).toContainText("Série 2");
+  db.prepare("UPDATE LessonProgress SET nextReviewAt=? WHERE lessonId='les-reperes'").run(
+    "2020-01-01T00:00:00.000+00:00",
+  );
+  await page.goto(origin + "/apprendre");
+  await page.getByRole("link", { name: "Réviser maintenant" }).click();
+  await page.getByRole("button", { name: "Reprendre la série 2" }).click();
+  await validateSeries(page);
+  await expect(page.locator(".phase-label")).toContainText("Série 3");
+  await validateSeries(page, true);
+  await expect(page.getByRole("heading", { name: "Objectif atteint." })).toBeVisible();
+  assert.equal(
+    db.prepare("SELECT reviewCount FROM LessonProgress WHERE lessonId='les-reperes'").get().reviewCount,
+    1,
+  );
+  for (const lesson of course.slice(1)) {
+    await page.goto(origin + "/apprendre/" + lesson.id);
+    await page.getByRole("button", { name: "Commencer la leçon" }).click();
+    await finishThree(page);
+  }
+  assert.equal(
+    db.prepare("SELECT count(*) n FROM LessonProgress WHERE learnedAt IS NOT NULL").get().n,
+    course.length,
+  );
+  console.log("Parcours, reprise et rappel validés · " + course.length + " leçons.");
+  const outside = await browser.newContext();
+  const guest = await outside.newPage();
+  await guest.goto(origin + "/mot-de-passe/oublie");
+  await guest.getByLabel("Adresse e-mail", { exact: true }).fill(email);
+  await guest.getByRole("button", { name: "Demander un lien" }).click();
+  await expect(guest.getByRole("status")).toContainText("Si un compte");
+  const expired = await linkFor(email, "Choisis un nouveau");
+  db.prepare("UPDATE AccountToken SET expiresAt=? WHERE purpose='reset'").run("2020-01-01T00:00:00.000+00:00");
+  await guest.goto(expired);
+  await guest.getByLabel("Nouveau mot de passe", { exact: true }).fill(newPass);
+  await guest.getByLabel("Confirmer le mot de passe", { exact: true }).fill(newPass);
+  await guest.getByRole("button", { name: "Réinitialiser mon mot de passe" }).click();
+  await expect(guest.locator("main [role=alert]")).toContainText("expiré");
+  await guest.goto(origin + "/mot-de-passe/oublie");
+  await guest.getByLabel("Adresse e-mail", { exact: true }).fill(email);
+  await guest.getByRole("button", { name: "Demander un lien" }).click();
+  const reset = await linkFor(email, "Choisis un nouveau", expired);
+  await guest.goto(reset);
+  await guest.getByLabel("Nouveau mot de passe", { exact: true }).fill(newPass);
+  await guest.getByLabel("Confirmer le mot de passe", { exact: true }).fill(newPass);
+  await guest.getByRole("button", { name: "Réinitialiser mon mot de passe" }).click();
+  await expect(guest.getByRole("status")).toContainText("réinitialisé");
+  assert(!(await (await page.request.get(origin + "/api/auth/session")).json()).user?.id);
+  await guest.goto(origin + "/connexion");
+  await auth(guest, email, pass);
+  await expect(guest.locator("main [role=alert]")).toContainText("Connexion impossible");
+  await auth(guest, email, newPass);
+  await expect(guest).toHaveURL(origin + "/apprendre");
+  await guest.goto(origin + "/compte");
+  const nextEmail = "nouveau-" + email;
+  const change = guest
+    .locator("details")
+    .filter({ has: guest.getByText("Changer mon adresse e-mail", { exact: true }) });
+  await change.locator("summary").click();
+  await change.getByLabel("Mot de passe actuel").fill(newPass);
+  await change.getByLabel("Nouvelle adresse e-mail").fill(nextEmail);
+  await change.getByRole("button", { name: "Envoyer la confirmation" }).click();
+  await expect(change.getByRole("status")).toContainText("nouvelle adresse");
+  await guest.goto(await linkFor(nextEmail, "nouvelle adresse"));
+  await guest.getByLabel("Mot de passe de ton compte").fill(newPass);
+  await guest.getByRole("button", { name: "Confirmer mon adresse" }).click();
+  await expect(guest.getByRole("status")).toContainText("confirmée");
+  await guest.goto(origin + "/connexion");
+  await auth(guest, nextEmail, newPass);
+  await expect(guest).toHaveURL(origin + "/apprendre");
+  await guest.goto(origin + "/compte");
+  const pwd = guest
+    .locator("details")
+    .filter({ has: guest.getByText("Changer mon mot de passe", { exact: true }) });
+  await pwd.locator("summary").click();
+  await pwd.getByLabel("Mot de passe actuel").fill(newPass);
+  await pwd.getByLabel("Nouveau mot de passe", { exact: true }).fill(lastPass);
+  await pwd.getByLabel("Confirmer le nouveau mot de passe").fill(lastPass);
+  await pwd.getByRole("button", { name: "Enregistrer le mot de passe" }).click();
+  await expect(pwd.getByRole("status")).toContainText("modifié");
+  await guest.goto(origin + "/connexion");
+  await auth(guest, nextEmail, lastPass);
+  await expect(guest).toHaveURL(origin + "/apprendre");
+  const other = await browser.newContext();
+  const student = await other.newPage();
+  await student.goto(origin + "/inscription");
+  await auth(student, "second-" + email, pass, true);
+  await expect(student).toHaveURL(origin + "/apprendre");
+  await expect(student.locator(".path-counter strong")).toHaveText("0 / " + course.length);
+  await guest.goto(origin + "/compte");
+  const del = guest
+    .locator("details")
+    .filter({ has: guest.getByText("Supprimer mon compte", { exact: true }) });
+  await del.locator("summary").click();
+  await del.getByLabel("Mot de passe actuel").fill(lastPass);
+  await del.getByLabel("Adresse actuelle à recopier").fill(nextEmail);
+  await del.getByRole("button", { name: "Supprimer définitivement mon compte" }).click();
+  await expect(del.getByRole("status")).toContainText("supprimés");
+  assert.equal(db.prepare("SELECT count(*) n FROM LessonProgress").get().n, 0);
+  console.log("Vérification, récupération, révocation, changement d’adresse et suppression validés.");
+  await page.goto(origin + "/libre");
+  await expect(page.getByRole("heading", { name: "Bibliothèque" })).toBeVisible();
+  await page.getByText("Ajouter mon texte", { exact: true }).click();
+  await page.getByLabel("Titre", { exact: true }).fill("Mon passage");
+  await page.getByLabel("Mon texte", { exact: true }).fill("J’aime écrire. Et je reviens.");
+  await page.getByRole("button", { name: "Ajouter à la bibliothèque" }).click();
+  await expect(page.locator(".reading-desk h2")).toHaveText("Mon passage");
+  const tf = page.getByLabel("Ta frappe", { exact: true });
+  const idleTab = await ctx.newPage();
+  await idleTab.goto(origin + "/libre");
+  await expect(idleTab.locator(".reading-desk h2")).toHaveText("Mon passage");
+  await tf.pressSequentially("J'ai");
+  await idleTab.goto(origin + "/aide");
+  await page.reload();
+  await expect(tf).toHaveValue("J'ai");
+  await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await tf.fill(await page.locator("#free-target .sr-only").innerText());
+  await page.getByRole("button", { name: "Terminer le texte" }).click();
+  await expect(page.getByRole("heading", { name: "Texte terminé." })).toBeVisible();
+  const longTitle = "Bibliothèque".repeat(6);
+  await idleTab.goto(origin + "/libre");
+  await idleTab.getByText("Ajouter mon texte", { exact: true }).click();
+  await idleTab.getByLabel("Titre", { exact: true }).fill(longTitle);
+  await idleTab.getByLabel("Mon texte", { exact: true }).fill("Texte écrit dans le deuxième onglet.");
+  await idleTab.getByRole("button", { name: "Ajouter à la bibliothèque" }).click();
+  await expect(page.locator(".shelf-items")).toContainText(longTitle);
+  await expect(page.locator(".shelf-items")).toContainText("Mon passage");
+  await idleTab.setViewportSize({ width: 390, height: 844 });
+  assert(await idleTab.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await page.goto(origin + "/jouer");
+  await page.getByRole("button", { name: "Lancer le défi" }).click();
+  for (let i = 0; i < 5; i++) {
+    await page
+      .getByLabel("Ta frappe", { exact: true })
+      .fill(await page.locator("#game-target .sr-only").innerText());
+    await page.getByRole("button", { name: "Valider le mot" }).click();
+  }
+  await expect(page.getByRole("heading", { name: "5 / 5 mots du premier coup" })).toBeVisible();
+  await page.getByRole("button", { name: "Changer de défi" }).click();
+  await page.getByRole("button", { name: /Sprint de frappe/ }).click();
+  await page.clock.install();
+  await page.getByRole("button", { name: "Lancer le défi" }).click();
+  await page.clock.fastForward(35000);
+  await page
+    .getByLabel("Ta frappe", { exact: true })
+    .fill(await page.locator("#game-target .sr-only").innerText());
+  await page.getByRole("button", { name: "Valider le mot" }).click();
+  await page.getByLabel("Ta frappe", { exact: true }).pressSequentially("?");
+  await page.getByLabel("Ta frappe", { exact: true }).press("Backspace");
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await page.clock.fastForward(35000);
+  await page.getByRole("button", { name: "Reprendre", exact: true }).click();
+  await page.clock.fastForward(31000);
+  await expect(page.locator(".game-result h2")).toContainText("1 mot");
+  assert(!/^100 %$/.test(await page.locator(".game-result .metric-strip b").first().innerText()));
+  console.log("Bibliothèque, texte personnel, reprise, défi et sprint avec pause validés.");
+  for (const width of [320, 390, 768, 1440]) {
+    await student.setViewportSize({ width, height: 840 });
+    for (const route of ["/", "/apprendre", "/libre", "/jouer", "/compte", "/da", "/aide"]) {
+      await student.goto(origin + route);
+      assert(
+        await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        width + " " + route,
+      );
+    }
+    if (width === 390) {
+      await student.goto(origin);
+      await student.screenshot({ path: join(tmp, "mobile.png"), fullPage: true });
+    }
+  }
+  console.log("Sept pages vérifiées à quatre largeurs.");
+} finally {
+  if (browser) await browser.close();
+  db.close();
+  server.kill();
+  await log.close();
+}

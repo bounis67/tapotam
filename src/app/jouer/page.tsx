@@ -1,6 +1,14 @@
-import { Playground } from "@/features/play/playground";
-
-export const metadata = { title: "Le défi des cinq mots" };
-export default function PlayPage() {
-  return <main id="contenu" className="shell session-page"><Playground game /></main>;
+import { GameRoom } from "@/features/play/game-room";
+export const metadata = { title: "Les jeux de frappe" };
+export default function GamePage() {
+  return (
+    <main id="contenu" className="shell practice-hub games-hub">
+      <header className="editorial-heading">
+        <p className="eyebrow">Mode Jouer</p>
+        <h1>À toi de jouer.</h1>
+        <p>Choisis la précision ou la vitesse. Chaque formule garde son propre record sur ce navigateur.</p>
+      </header>
+      <GameRoom />
+    </main>
+  );
 }

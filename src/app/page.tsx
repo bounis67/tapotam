@@ -1,36 +1,179 @@
 import Link from "next/link";
-
-const paths = [
-  { href: "/apprendre", className: "echauffement", keys: ["F", "J"], title: "Apprendre", description: "Douze leçons guidées et des révisions enregistrées sur ton compte." },
-  { href: "/libre", className: "bases", keys: ["Aa", "é"], title: "Frappe libre", description: "Choisis une phrase et entraîne-toi à ton rythme." },
-  { href: "/jouer", className: "entrainement", keys: ["5"], title: "Le défi des cinq mots", description: "Enchaîne cinq mots et compte ceux réussis du premier coup." },
-];
-
-export default function Home() {
+import { Button } from "@/components/ui/button";
+import { getServerSession } from "next-auth";
+import { AlignLeft, BookOpen, Gamepad2, Keyboard, Plus } from "lucide-react";
+import { authOptions } from "@/lib/auth";
+import { chapters, course } from "@/features/learn/curriculum";
+import { DeskDemo } from "@/features/home/desk";
+export default async function Home() {
+  const user = (await getServerSession(authOptions))?.user?.id;
   return (
-    <main id="contenu" className="shell home">
-      <section className="feature" aria-labelledby="home-title">
-        <div className="feature-copy">
-          <p className="eyebrow">L’atelier de frappe</p>
-          <h1 id="home-title">Trouve tes repères.</h1>
-          <p className="lede">Pose tes doigts sur le clavier, découvre les touches deux par deux et retrouve les gestes appris au fil des semaines.</p>
-          <Link className="button primary" href="/apprendre">Ouvrir mon parcours</Link>
-        </div>
-        <figure className="key-plate">
-          <figcaption>Première leçon</figcaption><div className="key-pair">
-            <div className="key-figure"><kbd className="big-key tactile">F</kbd><span>Index gauche</span></div>
-            <div className="key-figure"><kbd className="big-key tactile">J</kbd><span>Index droit</span></div>
+    <main id="contenu" className="home-edition">
+      <div className="shell">
+        <section className="landing-hero">
+          <div className="hero-type">
+            <p className="eyebrow">
+              <span className="rule-mark" /> Atelier de dactylographie
+            </p>
+            <h1>
+              Tape sans
+              <br />
+              <em>regarder.</em>
+            </h1>
+            <p>
+              Apprends à écrire avec tes dix doigts sur un clavier AZERTY. Des premiers repères aux textes
+              complets, chaque geste se travaille puis se révise.
+            </p>
+            <div className="hero-buttons">
+              <Button asChild className="button primary">
+                <Link href="/apprendre">{user ? "Reprendre mon parcours" : "Découvrir le parcours"}</Link>
+              </Button>
+              <Link href="/libre" className="quiet-link">
+                Essayer un texte libre
+              </Link>
+            </div>
           </div>
-        </figure>
-      </section>
-      <section id="parcours" className="course-section" aria-labelledby="mode-title">
-        <h2 id="mode-title">À toi de choisir</h2>
-        <div className="course-grid">{paths.map((path) => <Link className={"course-card " + path.className} href={path.href} key={path.href}>
-          <span className="key-sample" aria-hidden="true">{path.keys.map((key) => <kbd key={key}>{key}</kbd>)}</span>
-          <h3>{path.title}</h3><p>{path.description}</p>
-        </Link>)}</div>
-      </section>
-      <footer className="home-foot"><a href="https://github.com/bounis67/tapotam">Code source sur GitHub</a></footer>
+          <DeskDemo />
+        </section>
+        <section id="parcours" className="mode-section">
+          <div className="section-title">
+            <h2>Trois façons de pratiquer.</h2>
+            <p>Choisis selon ce que tu veux travailler aujourd’hui.</p>
+          </div>
+          <div className="mode-grid">
+            <Link className="mode-card mode-learn" href="/apprendre">
+              <div className="mode-art art-learn" aria-hidden="true">
+                <div className="key-stack">
+                  <kbd>F</kbd>
+                  <kbd>J</kbd>
+                </div>
+              </div>
+              <div className="mode-info">
+                <span className="mode-meta">
+                  <BookOpen />
+                  {course.length} leçons · {chapters.length} chapitres
+                </span>
+                <h3>Apprendre</h3>
+                <p>Un clavier guidé, des leçons dans l’ordre et des révisions programmées pour ton compte.</p>
+                <span className="card-link">Voir le parcours</span>
+              </div>
+            </Link>
+            <Link className="mode-card mode-free" href="/libre">
+              <div className="mode-art art-free" aria-hidden="true">
+                <span>
+                  Aa<i>.</i>
+                </span>
+                <i className="writing-lines" />
+              </div>
+              <div className="mode-info">
+                <span className="mode-meta">
+                  <AlignLeft />
+                  Bibliothèque et texte personnel
+                </span>
+                <h3>Libre</h3>
+                <p>
+                  Recopie un passage qui te plaît, ou apporte le tien. Retrouve ta place quand tu reviens.
+                </p>
+                <span className="card-link">Choisir un texte</span>
+              </div>
+            </Link>
+            <Link className="mode-card mode-game" href="/jouer">
+              <div className="mode-art art-game" aria-hidden="true">
+                <span className="game-puck">5</span>
+                <kbd>30 s</kbd>
+              </div>
+              <div className="mode-info">
+                <span className="mode-meta">
+                  <Gamepad2 />
+                  Précision et sprint
+                </span>
+                <h3>Jouer</h3>
+                <p>Enchaîne cinq mots sans faute ou lance un sprint pour tenter de battre ton record.</p>
+                <span className="card-link">Choisir un défi</span>
+              </div>
+            </Link>
+          </div>
+        </section>
+        <section id="methode" className="method-board">
+          <div>
+            <p className="eyebrow">La méthode</p>
+            <h2>
+              Du premier geste
+              <br />à la mémoire.
+            </h2>
+            <p>
+              Chaque leçon suit la même progression. Tu peux t’arrêter après une série et reprendre plus tard.
+            </p>
+          </div>
+          <ol>
+            <li>
+              <b>1</b>
+              <div>
+                <h3>Placer les doigts</h3>
+                <p>
+                  Repère le relief de F et J. Le clavier indique quelle touche atteindre et avec quel doigt.
+                </p>
+              </div>
+            </li>
+            <li>
+              <b>2</b>
+              <div>
+                <h3>Enchaîner, puis appliquer</h3>
+                <p>
+                  Alterne les touches dans un ordre nouveau, puis utilise-les dans des mots et des phrases.
+                </p>
+              </div>
+            </li>
+            <li>
+              <b>3</b>
+              <div>
+                <h3>Revenir au bon moment</h3>
+                <p>
+                  Le geste réapparaît à J+3, J+7 et J+30. Le prochain exercice tient compte des lettres à
+                  reprendre.
+                </p>
+              </div>
+            </li>
+          </ol>
+        </section>
+        <section className="home-faq">
+          <div>
+            <Keyboard />
+            <h2>
+              Avant de
+              <br /> commencer.
+            </h2>
+          </div>
+          <div>
+            {[
+              [
+                "Faut-il créer un compte ?",
+                "Les modes Libre et Jouer sont accessibles immédiatement. Un compte sert à conserver le parcours Apprendre, les séries validées et les dates de révision.",
+              ],
+              [
+                "Quel clavier utiliser ?",
+                "Les leçons indiquent les gestes d’un clavier français AZERTY classique. En mode Libre ou Jouer, tu peux utiliser ta disposition habituelle.",
+              ],
+              [
+                "Comment une leçon est-elle validée ?",
+                "Termine les trois séries avec au moins 90 % de précision. Les erreurs corrigées entrent dans le bilan. Les leçons se font à ton rythme.",
+              ],
+              [
+                "Puis-je reprendre plus tard ?",
+                "Dans Apprendre, la dernière série validée est enregistrée sur ton compte. Dans Libre, le brouillon de chaque texte reste sur ton navigateur.",
+              ],
+            ].map(([q, a]) => (
+              <details key={q}>
+                <summary>
+                  {q}
+                  <Plus size={18} />
+                </summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </div>
     </main>
   );
 }

@@ -15,10 +15,34 @@ export default async function LearnLessonPage({ params }: PageProps<"/apprendre/
   const lesson = findLesson(lecon);
   if (!lesson) notFound();
   const userId = await requireUser("/apprendre/" + lecon);
-  const states = await db.lessonProgress.findMany({ where: { userId } });
-  if (!unlocked(course.map((item) => item.id), lesson.id, states)) redirect("/apprendre");
-  return <main id="contenu" className="shell session-page learning-page">
-    <Link href="/apprendre" className="back-link">Mon parcours</Link>
-    <LessonPlayer key={lesson.id} lesson={lesson} number={course.indexOf(lesson) + 1} />
-  </main>;
+  const [states, open] = await Promise.all([
+    db.lessonProgress.findMany({ where: { userId } }),
+    db.lessonAttempt.findFirst({
+      where: { userId, lessonId: lecon, finishedAt: null },
+      orderBy: [{ completedSeries: "desc" }, { startedAt: "desc" }],
+      select: { completedSeries: true },
+    }),
+  ]);
+  if (
+    !open &&
+    !unlocked(
+      course.map((item) => item.id),
+      lesson.id,
+      states,
+    )
+  )
+    redirect("/apprendre");
+  return (
+    <main id="contenu" className="shell session-page learning-page">
+      <Link href="/apprendre" className="back-link">
+        Mon parcours
+      </Link>
+      <LessonPlayer
+        key={lesson.id}
+        lesson={lesson}
+        number={course.indexOf(lesson) + 1}
+        resume={open?.completedSeries ?? 0}
+      />
+    </main>
+  );
 }

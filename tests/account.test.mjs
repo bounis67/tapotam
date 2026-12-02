@@ -5,6 +5,8 @@ import { hashPassword, normalizeEmail, verifyPassword } from "../src/features/ac
 test("Connexion et inscription partagent la même adresse canonique", () => {
   assert.equal(normalizeEmail("  Eleve@Example.invalid "), "eleve@example.invalid");
   assert.equal(normalizeEmail("sans-adresse"), null);
+  assert.equal(normalizeEmail("a@example.invalid,b@example.invalid"), null);
+  assert.equal(normalizeEmail("a\nCc:b@example.invalid"), null);
 });
 
 test("Chaque empreinte possède son sel et seul le bon mot de passe est accepté", async () => {

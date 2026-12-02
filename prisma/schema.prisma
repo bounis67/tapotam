@@ -8,12 +8,30 @@ datasource db {
 }
 
 model User {
-  id           String           @id @default(cuid())
-  email        String           @unique
-  passwordHash String
-  createdAt    DateTime         @default(now())
-  progress     LessonProgress[]
-  attempts     LessonAttempt[]
+  id              String           @id @default(cuid())
+  email           String           @unique
+  passwordHash    String
+  emailVerifiedAt DateTime?
+  sessionVersion  Int              @default(0)
+  createdAt       DateTime         @default(now())
+  progress        LessonProgress[]
+  attempts        LessonAttempt[]
+  tokens          AccountToken[]
+}
+
+model AccountToken {
+  id          String   @id @default(cuid())
+  userId      String
+  purpose     String
+  digest      String   @unique
+  destination String
+  version     Int
+  issuedAt    DateTime?
+  expiresAt   DateTime
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, issuedAt])
+  @@index([expiresAt])
 }
 
 model LessonProgress {
@@ -31,19 +49,22 @@ model LessonProgress {
 }
 
 model LessonAttempt {
-  id           String    @id @default(cuid())
-  userId       String
-  lessonId     String
-  kind         String
-  reviewCount  Int
-  firstLine    String
-  secondLine   String
-  startedAt    DateTime  @default(now())
-  finishedAt   DateTime?
-  accuracy     Int?
-  mistakes     Int?
-  nextReviewAt DateTime?
-  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id              String    @id @default(cuid())
+  userId          String
+  lessonId        String
+  kind            String
+  reviewCount     Int
+  firstLine       String
+  secondLine      String
+  thirdLine       String?
+  completedSeries Int       @default(0)
+  checkpoint      String    @default("[]")
+  startedAt       DateTime  @default(now())
+  finishedAt      DateTime?
+  accuracy        Int?
+  mistakes        Int?
+  nextReviewAt    DateTime?
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, lessonId, finishedAt])
 }

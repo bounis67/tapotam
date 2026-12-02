@@ -5,7 +5,6 @@ import { GuideNav } from "@/features/design/guide-nav";
 import { KeyboardSpecimen } from "@/features/design/keyboard-specimen";
 import { Palette } from "@/features/design/palette";
 import { SessionDialog } from "@/features/design/typing-specimen";
-import "@fontsource-variable/bricolage-grotesque";
 import "./guide.css";
 
 export const metadata: Metadata = {

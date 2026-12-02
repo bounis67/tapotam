@@ -16,21 +16,25 @@ Ouvrir [l’atelier local](http://127.0.0.1:3000). La commande de préparation c
 
 ## Les modes de l’atelier
 
-**Apprendre** propose douze leçons d’AZERTY français. La première explique où poser les dix doigts. Les séries commencent avec F et J, ajoutent D et K, puis introduisent des mots, des accents, la ponctuation et les chiffres. Le clavier indique la touche et le doigt attendus. L’élève peut masquer ce guide.
+**Apprendre** propose trente leçons d’AZERTY français en six chapitres. La première explique où poser les dix doigts. Le parcours avance vers les mots, les accents composés, les horaires, les prix, les adresses et la transcription de passages entiers. Le clavier indique la touche et le doigt attendus. L’élève peut masquer ce guide.
 
-Chaque leçon comprend une série de repères et une série d’enchaînements. La validation demande les deux textes exacts et au moins 90 % de précision. Le serveur rapporte la longueur des deux modèles à cette longueur augmentée du nombre de frappes erronées. Les lettres à reprendre reviennent avec une touche de contraste.
+Chaque leçon comprend trois séries pour repérer, enchaîner et mettre en pratique. Le serveur enregistre chaque série validée et permet de reprendre depuis un autre navigateur. La validation demande les textes exacts et au moins 90 % de précision. Les lettres à reprendre reviennent avec une touche de contraste. Les anciennes séances commencées à deux séries restent compatibles.
 
 Le tableau de bord propose d’abord la révision échue la plus ancienne, puis la prochaine leçon débloquée. Les rappels sont prévus à J+3, J+7 et J+30 après la première validation. Une révision manquée reste à faire. Si l’élève reprend en retard, les intervalles restants repartent du rappel effectivement réussi (4 puis 23 jours). Un entraînement anticipé conserve l’échéance. Les échéances sont calculées en jours calendaires UTC.
 
-**Libre** propose des phrases françaises et donne un bilan de précision. Les anciens échauffements et leur dernier bilan local y restent accessibles. **Jouer** tire cinq mots au sort et attribue un point par mot réussi du premier coup. Ces deux modes sont accessibles sans compte et indépendants du parcours.
+**Libre** propose seize textes originaux en quatre thèmes, des versions courtes ou intégrales et une bibliothèque de textes personnels. Brouillon, temps actif et bilan restent sur le navigateur. Les anciens échauffements restent accessibles. **Jouer** propose les cinq mots sans faute et le sprint de 30 ou 60 secondes, avec vocabulaire classique ou accentué. Les records sont conservés par formule. Ces deux modes sont accessibles sans compte.
 
 ## Comptes et données
 
 L’inscription demande un e-mail et un mot de passe. NextAuth 4 gère la connexion et la session dans un cookie chiffré. Son fournisseur Credentials vérifie le mot de passe auprès des utilisateurs stockés par Prisma. Les mots de passe sont hachés avec scrypt et un sel aléatoire individuel.
 
-Prisma conserve les tentatives et les échéances par utilisateur. Le serveur reçoit le modèle terminé et le nombre d’erreurs par caractère attendu. Les caractères saisis par erreur et la position physique des mains ne sont pas enregistrés.
+Prisma conserve les tentatives et les échéances par utilisateur. Le serveur reçoit le modèle terminé et le nombre d’erreurs par caractère attendu. Le compte propose la confirmation d’adresse, le renvoi du lien, la récupération d’un mot de passe, le changement de mot de passe ou d’adresse et la suppression du compte. L’inscription ouvre immédiatement le parcours. La confirmation d’adresse se fait depuis un courriel avec le mot de passe du compte. Changer les identifiants révoque les sessions précédentes.
 
-Pour héberger l’instance officielle, configurer `NEXTAUTH_URL` avec l’URL HTTPS publique, un `NEXTAUTH_SECRET` propre à l’instance et `DATABASE_URL` vers un fichier SQLite sur un volume persistant. Appliquer les migrations avec `npm run db:migrate`, compiler avec `npm run build` puis lancer `npm start`.
+Les liens à usage unique sont stockés sous forme d’empreintes. Le lien de récupération expire après 30 minutes, la confirmation initiale après 24 heures et le changement d’adresse après une heure. Un simple affichage du lien ne le consomme pas.
+
+Pour héberger l’instance officielle, configurer `NEXTAUTH_URL` avec l’URL HTTPS publique, un `NEXTAUTH_SECRET` propre à l’instance et `DATABASE_URL` vers un fichier SQLite sur un volume persistant. Fournir `SMTP_URL` et un expéditeur `MAIL_FROM` autorisé chez le fournisseur de courrier. Le transport distant utilise TLS. Appliquer les migrations avec `npm run db:migrate`, compiler avec `npm run build` puis lancer `npm start`.
+
+En local sur une URL de boucle locale, si SMTP est absent, les messages restent dans `.local/mail`, hors de Git et des routes HTTP. L’opérateur peut les consulter avec `npm run mail:local`. Les liens affichés sont personnels.
 
 ## Organisation
 
@@ -56,6 +60,8 @@ npm run lint
 npm run typecheck
 npm run build
 ```
+
+Après la compilation, `npm run test:browser` teste le parcours, les comptes, les modes de frappe et plusieurs tailles d’écran sur une base SQLite et une boîte de développement isolées. Sous Windows, le test utilise Chrome installé. Sur les autres plateformes, installer Chromium avec `npx playwright install chromium` ou choisir un navigateur avec `TAPOTAM_BROWSER_CHANNEL`.
 
 ## Licence
 

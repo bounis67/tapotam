@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { lessons, recommend } from "../src/features/practice/lessons.ts";
-import { emptyAttempt, scoreEdit, summarize } from "../src/features/practice/scoring.ts";
+import { emptyAttempt, normalizeTyping, scoreEdit, summarize } from "../src/features/practice/scoring.ts";
 
 test("Corriger une faute conserve la première frappe dans la précision", () => {
   let attempt = emptyAttempt();
@@ -33,4 +33,9 @@ test("Une erreur de ponctuation propose de reprendre la phrase entière", () => 
   const result = summarize(scoreEdit(emptyAttempt(), "a!", "a."), "entrainement");
   assert.deepEqual(result.reviewKeys, []);
   assert.equal(recommend(result), lessons.entrainement);
+});
+
+test("Les apostrophes, espaces insécables et accents composés restent saisissables", () => {
+  assert.equal(normalizeTyping("L’e\u0301te\u0301\u202f!"), "L'été !");
+  assert.equal(scoreEdit(emptyAttempt(), "a🪴", "a🪴").strokes, 2);
 });

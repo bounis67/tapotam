@@ -45,7 +45,10 @@ test("Une lettre manquée est réintroduite avec une touche de contraste", () =>
 
 test("Le serveur vérifie les deux textes et calcule les résultats à partir des compteurs", () => {
   const lines = ["jj ff", "jf fj"];
-  const reports = [{ text: lines[0], errors: { j: 1 } }, { text: lines[1], errors: {} }];
+  const reports = [
+    { text: lines[0], errors: { j: 1 } },
+    { text: lines[1], errors: {} },
+  ];
   assert.deepEqual(grade(lines, reports), { accuracy: 91, mistakes: 1, weakKeys: "j" });
   assert.equal(grade(lines, reports.slice(1)), null);
   assert.equal(grade(lines, [{ text: "xx", errors: {} }, reports[1]]), null);
@@ -62,4 +65,29 @@ test("Les textes n’emploient que les caractères déjà introduits dans le par
       for (const ch of target.toLowerCase()) assert.ok(available.has(ch), lesson.id + " : " + ch);
     }
   }
+});
+
+test("Chaque chapitre contient cinq leçons et chaque rappel vérifie le transfert", () => {
+  const units = new Set(course.map((lesson) => lesson.unit));
+  assert.equal(units.size, 6);
+  assert.equal(new Set(course.map((lesson) => lesson.id)).size, 30);
+  for (const unit of units) assert.equal(course.filter((lesson) => lesson.unit === unit).length, 5);
+  for (const lesson of course) {
+    assert.equal(lesson.lines.length, 3);
+    assert.equal(lesson.recall.length, 3);
+    assert.notEqual(lesson.lines[2], lesson.recall[2]);
+  }
+});
+
+test("Une reprise démarrée en avance compte si le rappel est échu à sa validation", () => {
+  const initial = acquired();
+  assert.equal(advance(initial, "practice", 0, true, day(2)).reviewCount, 0);
+  const recalled = advance(initial, "practice", 0, true, day(3));
+  assert.equal(recalled.reviewCount, 1);
+  assert.deepEqual(advance(recalled, "practice", 0, true, day(8)), recalled);
+});
+
+test("Une ancienne leçon acquise reste accessible après l’ajout de chapitres", () => {
+  const state = { ...acquired(), lessonId: "les-chiffres", weakKeys: "", lastAccuracy: 98 };
+  assert.equal(unlocked(ids, state.lessonId, [state]), true);
 });
