@@ -344,7 +344,7 @@ export const course: Lesson[] = [
     "Garder un rythme sur la durée",
     "es",
     "Soutenir une frappe confortable sur un passage continu.",
-    "Choisis une cadence que tu pourrais tenir tout le paragraphe. Détends les mains entre les séries.",
+    "Choisis une cadence que tu pourrais tenir tout le paragraphe. Tu peux faire une pause entre deux phrases.",
     [
       "Une ligne après l'autre.",
       "Le matin, les volets s'ouvrent un à un sur la place encore vide.",
@@ -377,16 +377,142 @@ export const course: Lesson[] = [
 ];
 export const findLesson = (id: string) => course.find((item) => item.id === id);
 
+// Each passage uses only the letters already introduced at this point in the course.
+const extendedPractice: Record<string, [string, string]> = {
+  "les-reperes": [
+    "jf jf fj fj ff jj jf fj jffj fjjf jjff ffjj jf fj",
+    "fj jf jj ff fjjf jffj fj fj jf jf ffjj jjff fj jf",
+  ],
+  "les-majeurs": [
+    "jd dj fk kf jf dj fj kd jk df jf dk fdjk kjdf jf kd",
+    "fj kd jk df kj jd fk dj fdkj jfdk dj jf kd fk",
+  ],
+  "alterner-les-mains": [
+    "fj dk jd kf dj fk jf kd dkjf fjdk kdfj djkf jf dk",
+    "jd fk dj kf jf kd fj dk jdfk kfjd djfk fjkd",
+  ],
+  "les-premiers-mots": [
+    "de je dada jade fade de jade dada je de fade jade",
+    "je de jade dada fade jade de dada je jade fade de",
+  ],
+  "la-rangee-de-repos": [
+    "la salle les salles la dalle les dalles la dame les dames",
+    "elle se lasse de sa salle la dame a mal la salle de jade",
+  ],
+  "au-centre": [
+    "la dame sage le sage de la halle la gamme les gammes",
+    "la halle les halles le gage les gages le sage de la halle",
+  ],
+  "doubles-lettres": [
+    "salle salles dalle dalles selle selles masse masses",
+    "la selle de la dame les dalles de la salle selle masse halle",
+  ],
+  "les-index-en-haut": [
+    "tu gardes le rythme et tu ajustes le geste de la gare au stade",
+    "tu regardes la rue et le geste reste juste sur les lettres",
+  ],
+  "le-haut-du-clavier": [
+    "je pose la radio sur la dalle puis je lis la page du jour",
+    "il pose la lime sur la dalle puis il relit les lettres sur le papier",
+  ],
+  "mots-proches": [
+    "il relit pile puis pale et il regarde le mot juste sur la page",
+    "je relis la page de jade puis je lis les mots sur la dalle",
+  ],
+  "la-rangee-basse": [
+    "le public se presse sur le parvis du vieux stade et observe la cible",
+    "la vitre vibre au stade puis le boxeur se place face au public",
+  ],
+  "les-phrases": [
+    "un ami arrive, il pose son sac ; le groupe reprend la route ensemble !",
+    "le jour baisse : on ferme la porte, puis on allume la lampe !",
+  ],
+  "sons-frequents": [
+    "on entend un long son dans le jardin, puis un second au loin",
+    "dans le vent du matin, nous entendons un son doux et profond",
+  ],
+  "changements-de-main": [
+    "le rideau du jardin remue : une main le tire et le replie",
+    "lundi matin, je relis le journal et je tourne la page du carnet",
+  ],
+  "premiere-lecture": [
+    "la route longe la place du village, puis tourne devant le vieux moulin",
+    "le sentier serpente entre les arbres et rejoint la rive du lac",
+  ],
+  "les-accents": [
+    "la façade est très éclairée ; déjà la lumière dorée glisse sur les pavés",
+    "la clé est restée près du carnet dans cette allée éclairée",
+  ],
+  "les-majuscules": [
+    "Le matin, Jade pose la clé. Où est le livre ? Il est sur la table.",
+    "Paul ferme la porte. Léa préfère le chemin qui mène à la gare.",
+  ],
+  apostrophes: [
+    "L'eau de l'allée brille. J'aime écouter l'orage depuis l'abri.",
+    "Aujourd'hui, l'atelier ouvre à midi. J'y dépose l'enveloppe de Lina.",
+  ],
+  "accents-composes": [
+    "Le canoë est prêt. Anaïs longe la côte et s'arrête près de la forêt.",
+    "Le maître relit le poème de Noël. Une flûte accompagne la dernière strophe.",
+  ],
+  dialogue: [
+    'Jade demande : "Est-ce la bonne porte ?" Paul sourit et répond : "Oui !"',
+    'Le guide dit : "Restez ici." Est-ce pour longtemps ? Le groupe attend.',
+  ],
+  "les-chiffres": [
+    "Sur les 24 carnets, 18 sont bleus. Jade en emporte 6 pour la séance de 15 h.",
+    "Le quai 8 se remplit à 17 h. Trois familles attendent le train 42.",
+  ],
+  "heures-dates": [
+    "Le 07/09 à 08:45, le groupe retrouve Lina devant la porte de l'atelier.",
+    "Paul note deux horaires : 10:15 pour le départ et 12:40 pour l'arrivée.",
+  ],
+  "prix-mesures": [
+    "Le mètre de tissu coûte 7,50 €. La vendeuse applique une remise de 5 %.",
+    "Le panier revient à 24,80 €. Deux rubans de 1,5 m complètent la commande.",
+  ],
+  adresses: [
+    "Envoie le devis à jade+atelier@exemple.fr puis classe la copie dans le dossier bleu.",
+    "La commande arrive à info_stage@exemple.fr. Paul confirme le lieu et l'heure.",
+  ],
+  parentheses: [
+    "Le sac contient un mètre (2 m), une règle et deux crayons. Note la liste sur le bon.",
+    "Range le feutre (bleu) dans la boîte A et les trois rubans dans la boîte B.",
+  ],
+  "noms-propres": [
+    "Jade et Noé quittent Lille pour Lyon. Léa les retrouve à la sortie de la gare.",
+    "Hugo retrouve Inès à Tours. Puis, ils prennent le chemin de la place.",
+  ],
+  consignes: [
+    "Mesure la planche (24 cm), trace deux repères au crayon puis vérifie la distance entre les traits.",
+    "Prépare 3 feuilles de papier. Plie chacune en deux et garde un bord de 2 cm pour la reliure.",
+  ],
+  message: [
+    "Bonjour Léa, le train arrive à 16:20. Peux-tu nous attendre près du kiosque ? Merci et à tout à l'heure !",
+    "Lina, j'ai posé ton carnet sur le bureau. La réunion est fixée au 18/06 à 10 h. Bonne journée !",
+  ],
+  endurance: [
+    "Au seuil de l'épicerie, le boulanger salue la voisine. Elle replie son parapluie et commande le pain du dimanche.",
+    "Un volet s'ouvre au premier étage. L'air du matin entre avec un parfum de terre humide et de feuilles fraîches.",
+  ],
+  bilan: [
+    "Le lendemain à 08:45, Lina relit la liste : 3 carnets, 2 stylos et une règle. Elle ferme le sac et retrouve le groupe devant l'atelier.",
+    "Le groupe prépare sa prochaine séance pour le 21/09. Paul envoie les horaires à equipe+stage@exemple.fr, puis note le prix (8,50 €) dans son carnet.",
+  ],
+};
+
 export function lessonLines(lesson: Lesson, recall: boolean, weakKeys: string, round = 0): Series {
   const base = recall ? lesson.recall : lesson.lines;
-  const lines: Series = [...base];
+  const other = recall ? lesson.lines : lesson.recall;
+  const passage = extendedPractice[lesson.id][recall ? 1 : 0];
+  const lines: Series = [base[0] + " " + other[0], base[1] + " " + other[1], base[2] + " " + passage];
   if (recall && round === 1) {
-    lines[0] = base[0].split(" ").reverse().join(" ");
-    lines[1] = lesson.lines[1];
+    lines[0] = lines[0].split(" ").reverse().join(" ");
+    lines[1] = other[1] + " " + base[1];
   }
   if (recall && round >= 2) {
-    lines[1] = lesson.lines[2];
-    lines[2] = base[2];
+    lines[1] = other[2] + " " + base[1];
+    lines[2] = passage + " " + base[2];
   }
   const known = lines.join("").toLowerCase();
   const weak = [...weakKeys].filter((key) => known.includes(key) && /\p{L}/u.test(key)).slice(0, 2);
@@ -394,6 +520,8 @@ export function lessonLines(lesson: Lesson, recall: boolean, weakKeys: string, r
   const first = weak[0];
   const contrast = weak[1] ?? [...known].find((key) => /\p{L}/u.test(key) && key !== first);
   if (contrast)
-    lines[0] = [first + first, contrast + first, first + contrast, contrast + first + first].join(" ");
+    lines[0] = [first + first, contrast + first, first + contrast, contrast + first + first, lines[0]].join(
+      " ",
+    );
   return lines;
 }

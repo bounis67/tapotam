@@ -22,8 +22,7 @@ export default function Help() {
         </p>
         <h2>Reprendre et réviser</h2>
         <p>
-          Une leçon est enregistrée après chaque série validée. Les rappels reviennent à J+3, J+7 et J+30. En
-          cas de retard, le prochain intervalle repart de la révision effectivement réussie.
+          Tape directement sur la ligne qui défile. En cas d’erreur, tape le caractère attendu pour continuer. Ta position est enregistrée au fil de la frappe. Arriver au bout de la leçon ouvre immédiatement la suivante. L’espace <Link href="/reviser">Révisions</Link> propose les rappels à J+3, J+7 et J+30. Un rappel à 90 % de précision fait avancer son calendrier.
         </p>
         <h2>Où vont mes données ?</h2>
         <p>

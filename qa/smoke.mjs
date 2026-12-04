@@ -64,24 +64,20 @@ async function auth(page, email, password, signup = false) {
   if (signup) await page.getByLabel("Confirmer le mot de passe", { exact: true }).fill(password);
   await page.getByRole("button", { name: signup ? "Créer mon compte" : "Me connecter", exact: true }).click();
 }
-async function validateSeries(page, final = false, typo = false) {
-  const field = page.getByLabel("Ta frappe", { exact: true });
-  if (typo) {
-    await field.pressSequentially("x");
-    await expect(field).toHaveAttribute("aria-invalid", "true");
-    await field.press("Backspace");
-  }
-  await field.fill(await page.locator("#learn-model .sr-only").innerText());
-  await page
-    .getByRole("button", { name: final ? "Enregistrer mon bilan" : "Valider la série", exact: true })
-    .click();
+const rail = (page) => page.getByRole("textbox", { name: "Frappe de la leçon" });
+async function position(page) {
+  return Number(await page.locator(".rail-window").getAttribute("data-position"));
 }
-async function finishThree(page) {
-  for (let i = 0; i < 3; i++) {
-    await expect(page.locator(".phase-label")).toContainText("Série " + (i + 1) + " sur 3");
-    await validateSeries(page, i === 2);
-  }
-  await expect(page.getByRole("heading", { name: "Objectif atteint." })).toBeVisible();
+async function finishPassage(page, review = false) {
+  const field = rail(page);
+  await expect(field).toBeEditable();
+  const target = await page.locator("#passage-model").textContent();
+  const offset = await position(page);
+  await field.focus();
+  await page.keyboard.insertText(target.slice(offset));
+  await expect(
+    page.getByRole("heading", { name: review ? "Révision terminée." : "Leçon terminée.", exact: true }),
+  ).toBeVisible({ timeout: 20000 });
 }
 try {
   let ready = false;
@@ -102,6 +98,15 @@ try {
   const page = await ctx.newPage();
   page.setDefaultTimeout(18000);
   await page.goto(origin);
+  const accountNav = page.getByRole("navigation", { name: "Compte", exact: true });
+  await expect(accountNav.getByRole("link", { name: "Inscription", exact: true })).toHaveAttribute(
+    "href",
+    "/inscription",
+  );
+  await expect(accountNav.getByRole("link", { name: "Connexion", exact: true })).toHaveAttribute(
+    "href",
+    "/connexion",
+  );
   await expect(page.getByRole("heading", { level: 1 })).toContainText("regarder");
   for (const key of ["J", "J", "F", "F"])
     await page.getByRole("button", { name: "Taper " + key, exact: true }).click();
@@ -136,51 +141,144 @@ try {
   await check.getByLabel("Mot de passe de ton compte").fill(pass);
   await check.getByRole("button", { name: "Confirmer mon adresse" }).click();
   await expect(check.locator("main [role=alert]")).toContainText("déjà été utilisé");
-  await page.getByRole("button", { name: "Commencer la leçon" }).click();
-  await expect(page.locator("#learn-model .sr-only")).toHaveText("jj ff jj ff");
-  await validateSeries(page, false, true);
-  await expect(page.locator(".phase-label")).toContainText("Série 2");
+  const input = rail(page);
+  await expect(input).toBeEditable();
+  const target = await page.locator("#passage-model").textContent();
+  assert.ok(target.length >= 110);
+  assert.equal(await page.locator(".svg-hand").count(), 2);
+  assert.equal(await page.locator(".svg-hand [data-digit]").count(), 10);
+  await expect(page.locator('[data-digit="right-index"]')).toHaveAttribute("data-primary", "true");
+  await input.pressSequentially("x".repeat(28));
+  await expect(page.locator(".wrong-key")).toHaveText("x");
+  await input.press("Backspace");
+  assert.equal(await position(page), 0);
+  await input.pressSequentially(target.slice(0, 3));
+  assert.equal(await position(page), 3);
+  await expect(page.locator('[data-digit="left-index"]')).toHaveAttribute("data-primary", "true");
+  const tape = page.locator(".rail-tape");
+  assert.match(await tape.getAttribute("style"), /-3ch/);
+  await expect
+    .poll(() =>
+      page.locator(".rail-window").evaluate((el) => {
+        const active = el.querySelector('[data-char="current"]').getBoundingClientRect();
+        const caret = el.querySelector(".fixed-caret").getBoundingClientRect();
+        return Math.abs(active.left - caret.right);
+      }),
+    )
+    .toBeLessThan(2);
+  const band = await page.locator(".rail-window").boundingBox(),
+    hands = await page.locator(".gesture-svg").boundingBox();
+  assert(band.y + band.height < hands.y);
+  await page.screenshot({ path: join(tmp, "lecon-mains.png"), animations: "disabled" });
+  await page.getByRole("button", { name: "Masquer les mains" }).click();
+  await expect(page.locator(".svg-hand")).toHaveCount(0);
+  await page.getByRole("button", { name: "Afficher les mains" }).click();
+  await page.getByRole("button", { name: "Pause", exact: true }).click();
+  await expect
+    .poll(
+      () => db.prepare("SELECT typedCount FROM LessonAttempt WHERE lessonId='les-reperes'").get()?.typedCount,
+    )
+    .toBe(3);
   await page.reload();
-  await page.getByRole("button", { name: "Reprendre la série 2" }).click();
-  await validateSeries(page);
-  await expect(page.locator(".phase-label")).toContainText("Série 3");
-  await validateSeries(page, true);
-  await expect(page.getByRole("heading", { name: "Objectif atteint." })).toBeVisible();
+  await expect(input).toBeEditable();
+  assert.equal(await position(page), 3);
+  const simulateOffline = async (route) => {
+    if (route.request().headers()["next-action"]) await route.abort("connectionreset");
+    else await route.continue();
+  };
+  await page.route("**/apprendre/les-reperes", simulateOffline);
+  await input.focus();
+  await page.keyboard.insertText(target.slice(3));
+  await expect(page.locator(".save-error")).toContainText("Enregistrement interrompu");
+  await page.unroute("**/apprendre/les-reperes", simulateOffline);
+  await page.getByRole("button", { name: "Réessayer", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Leçon terminée.", exact: true })).toBeVisible();
+  const first = db
+    .prepare(
+      "SELECT learnedAt,lastAccuracy,reviewCount,nextReviewAt FROM LessonProgress WHERE lessonId='les-reperes'",
+    )
+    .get();
+  assert(first.learnedAt && first.nextReviewAt);
+  assert(first.lastAccuracy < 90);
+  assert.equal(first.reviewCount, 0);
+  await page.getByRole("link", { name: /Leçon suivante.*Ajouter D et K/ }).click();
+  await expect(input).toBeEditable();
+  assert.match(await page.locator("#passage-model").textContent(), /jd dj/);
   await page.goto(origin + "/apprendre/bilan");
   await expect(page).toHaveURL(origin + "/apprendre");
-  const first = db
-    .prepare("SELECT reviewCount,nextReviewAt FROM LessonProgress WHERE lessonId='les-reperes'")
-    .get();
-  assert.equal(first.reviewCount, 0);
-  assert(first.nextReviewAt);
-  await page.goto(origin + "/apprendre/les-reperes");
-  await page.getByRole("button", { name: "Commencer la leçon" }).click();
-  await validateSeries(page);
-  await expect(page.locator(".phase-label")).toContainText("Série 2");
+  await page.goto(origin + "/reviser/les-reperes");
+  await expect(input).toBeEditable();
+  const reviewText = await page.locator("#passage-model").textContent();
+  await input.pressSequentially(reviewText.slice(0, 5));
+  await expect
+    .poll(
+      () =>
+        db
+          .prepare("SELECT typedCount FROM LessonAttempt WHERE kind='practice' AND lessonId='les-reperes'")
+          .get()?.typedCount,
+    )
+    .toBe(5);
   db.prepare("UPDATE LessonProgress SET nextReviewAt=? WHERE lessonId='les-reperes'").run(
     "2020-01-01T00:00:00.000+00:00",
   );
   await page.goto(origin + "/apprendre");
-  await page.getByRole("link", { name: "Réviser maintenant" }).click();
-  await page.getByRole("button", { name: "Reprendre la série 2" }).click();
-  await validateSeries(page);
-  await expect(page.locator(".phase-label")).toContainText("Série 3");
-  await validateSeries(page, true);
-  await expect(page.getByRole("heading", { name: "Objectif atteint." })).toBeVisible();
+  await expect(page.locator(".path-cover h1")).toHaveText("Ajouter D et K");
+  await page
+    .getByRole("navigation", { name: "Choisir une phase" })
+    .getByRole("link", { name: /Révisions/ })
+    .click();
+  await page.getByRole("link", { name: "Commencer la révision" }).click();
+  await expect(input).toBeEditable();
+  assert.equal(await position(page), 5);
+  await finishPassage(page, true);
   assert.equal(
     db.prepare("SELECT reviewCount FROM LessonProgress WHERE lessonId='les-reperes'").get().reviewCount,
     1,
   );
   for (const lesson of course.slice(1)) {
     await page.goto(origin + "/apprendre/" + lesson.id);
-    await page.getByRole("button", { name: "Commencer la leçon" }).click();
-    await finishThree(page);
+    if (lesson.id === "adresses") {
+      await expect(rail(page)).toBeEditable();
+      await expect(page.locator('[data-key="altgr"]')).toHaveAttribute("data-lit", "modifier");
+      await expect(page.locator('[data-digit="right-thumb"]')).toHaveAttribute("data-pressed", "true");
+      await page.screenshot({ path: join(tmp, "accord-altgr.png"), animations: "disabled" });
+    }
+    if (lesson.id === "accents-composes") {
+      await expect(rail(page)).toBeEditable();
+      await expect(page.locator('[data-key="^"]')).toHaveAttribute("data-lit", "primary");
+      await rail(page).dispatchEvent("keydown", { key: "Dead" });
+      await expect(page.locator('[data-key="a"]')).toHaveAttribute("data-lit", "primary");
+      await rail(page).focus();
+      await page.keyboard.insertText("â");
+      assert.equal(await position(page), 1);
+    }
+    if (lesson.id === "au-centre") {
+      await expect(rail(page)).toBeEditable();
+      await rail(page).press("f");
+      await expect(page.locator('[data-key="g"]')).toHaveAttribute("data-lit", "primary");
+      const separation = await page.locator(".gesture-svg").evaluate((svg) => {
+        const key = svg.querySelector('[data-key="g"] rect'),
+          tip = svg.querySelector('[data-digit="left-index"] .nail').parentElement;
+        const center = new DOMPoint(
+          key.x.baseVal.value + key.width.baseVal.value / 2,
+          key.y.baseVal.value + key.height.baseVal.value / 2,
+        ).matrixTransform(key.getScreenCTM());
+        const contact = new DOMPoint(0, 0).matrixTransform(tip.getScreenCTM());
+        return Math.hypot(center.x - contact.x, center.y - contact.y);
+      });
+      assert(separation < 1, "Le bout de l’index doit atteindre G.");
+    }
+    await finishPassage(page);
   }
   assert.equal(
     db.prepare("SELECT count(*) n FROM LessonProgress WHERE learnedAt IS NOT NULL").get().n,
     course.length,
   );
-  console.log("Parcours, reprise et rappel validés · " + course.length + " leçons.");
+  console.log(
+    "Frappe continue, deux mains, reprise, passage direct et révisions séparées vérifiés · " +
+      course.length +
+      " leçons.",
+  );
   const outside = await browser.newContext();
   const guest = await outside.newPage();
   await guest.goto(origin + "/mot-de-passe/oublie");
@@ -188,7 +286,9 @@ try {
   await guest.getByRole("button", { name: "Demander un lien" }).click();
   await expect(guest.getByRole("status")).toContainText("Si un compte");
   const expired = await linkFor(email, "Choisis un nouveau");
-  db.prepare("UPDATE AccountToken SET expiresAt=? WHERE purpose='reset'").run("2020-01-01T00:00:00.000+00:00");
+  db.prepare("UPDATE AccountToken SET expiresAt=? WHERE purpose='reset'").run(
+    "2020-01-01T00:00:00.000+00:00",
+  );
   await guest.goto(expired);
   await guest.getByLabel("Nouveau mot de passe", { exact: true }).fill(newPass);
   await guest.getByLabel("Confirmer le mot de passe", { exact: true }).fill(newPass);
@@ -314,7 +414,17 @@ try {
   console.log("Bibliothèque, texte personnel, reprise, défi et sprint avec pause validés.");
   for (const width of [320, 390, 768, 1440]) {
     await student.setViewportSize({ width, height: 840 });
-    for (const route of ["/", "/apprendre", "/libre", "/jouer", "/compte", "/da", "/aide"]) {
+    for (const route of [
+      "/",
+      "/apprendre",
+      "/reviser",
+      "/apprendre/les-reperes",
+      "/libre",
+      "/jouer",
+      "/compte",
+      "/da",
+      "/aide",
+    ]) {
       await student.goto(origin + route);
       assert(
         await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -322,11 +432,16 @@ try {
       );
     }
     if (width === 390) {
+      await student.goto(origin + "/apprendre/les-reperes");
+      await expect(rail(student)).toBeEditable();
+      await expect(student.locator(".svg-hand")).toHaveCount(2);
+      assert(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await student.screenshot({ path: join(tmp, "lecon-mobile.png"), fullPage: true });
       await student.goto(origin);
       await student.screenshot({ path: join(tmp, "mobile.png"), fullPage: true });
     }
   }
-  console.log("Sept pages vérifiées à quatre largeurs.");
+  console.log("Neuf pages vérifiées à quatre largeurs.");
 } finally {
   if (browser) await browser.close();
   db.close();

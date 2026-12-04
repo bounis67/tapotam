@@ -4,7 +4,9 @@ import { BookOpen, CalendarDays, Check, ChevronDown, History, LockKeyhole, Play 
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { chapters, course, findLesson } from "@/features/learn/curriculum";
-import { dateLabel, isDue, nextLesson, passMark, reviewDays, unlocked } from "@/features/learn/schedule";
+import { dateLabel, isDue, nextLearningLesson, unlocked } from "@/features/learn/schedule";
+import { TrackNav } from "@/features/learn/track-nav";
+
 export const metadata = { title: "Apprendre" };
 export default async function PathPage() {
   const userId = (await getServerSession(authOptions))?.user?.id;
@@ -15,60 +17,53 @@ export default async function PathPage() {
           where: { userId, finishedAt: { not: null } },
           orderBy: { finishedAt: "desc" },
           take: 5,
-          select: { id: true, lessonId: true, accuracy: true, finishedAt: true },
+          select: { id: true, kind: true, lessonId: true, accuracy: true, finishedAt: true },
         }),
         db.lessonAttempt.findMany({
-          where: { userId, finishedAt: null, completedSeries: { gt: 0 } },
-          orderBy: { startedAt: "desc" },
-          select: { lessonId: true, completedSeries: true },
+          where: { userId, kind: "initial", finishedAt: null },
+          select: { lessonId: true, typedCount: true, completedSeries: true },
         }),
         db.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true } }),
       ])
     : [[], [], [], null];
-  const today = new Date();
   const ids = course.map((l) => l.id);
-  const next = nextLesson(ids, states, today);
-  const resume = pending.find((p) => ids.includes(p.lessonId));
-  const suggested = findLesson(next?.reason === "review" ? next.id : (resume?.lessonId ?? next?.id ?? ""));
-  const learned = states.filter((s) => s.learnedAt).length;
-  const due = states.filter((s) => isDue(s, today));
-  const upcoming = states
-    .filter((s) => s.nextReviewAt && !isDue(s, today))
-    .sort((a, b) => a.nextReviewAt!.getTime() - b.nextReviewAt!.getTime());
-  const path = suggested ? "/apprendre/" + suggested.id : "/libre";
-  const cta = !userId
-    ? "Commencer le parcours"
-    : next?.reason === "review"
-      ? "Réviser maintenant"
-      : resume
-        ? "Reprendre ma séance"
-        : suggested
-          ? "Ouvrir la leçon"
-          : "Passer en mode libre";
+  const next = nextLearningLesson(ids, states);
+  const suggested = next ? findLesson(next) : null;
+  const learned = new Set(states.filter((s) => s.learnedAt).map((s) => s.lessonId));
+  const due = states.filter((s) => isDue(s, new Date())).length;
+  const started = new Set(
+    pending.filter((p) => (p.typedCount ?? 0) > 0 || p.completedSeries > 0).map((p) => p.lessonId),
+  );
+  const path = next ? "/apprendre/" + next : "/reviser";
   return (
     <main className="shell path-page" id="contenu">
+      <TrackNav due={due} />
       <header className="path-cover">
         <div>
-          <p className="eyebrow">{userId ? "Mon parcours" : "Mode Apprendre"}</p>
+          <p className="eyebrow">
+            {userId && next ? "Apprentissage · Leçon " + (ids.indexOf(next) + 1) : "Parcours d’apprentissage"}
+          </p>
           <h1>{userId ? (suggested?.title ?? "Parcours terminé.") : "Apprendre à dix doigts."}</h1>
           <p>
             {!userId
-              ? "Pars des repères F et J et avance jusqu’à l’écriture de textes complets. À chaque étape, le clavier te montre le doigt à utiliser."
-              : next?.reason === "review"
-                ? "Ce geste revient aujourd’hui dans un nouvel enchaînement."
-                : resume
-                  ? "Ta dernière série est enregistrée. Reprends là où tu en étais."
-                  : suggested
-                    ? suggested.goal
-                    : upcoming[0]?.nextReviewAt
-                      ? "Ton prochain rappel est prévu le " + dateLabel(upcoming[0].nextReviewAt) + "."
-                      : "Toutes les leçons et leurs rappels sont validés."}
+              ? "Apprends un geste à la fois sur un clavier AZERTY. Tu commences par F et J, puis tu ajoutes D et K aux touches connues."
+              : suggested
+                ? started.has(suggested.id)
+                  ? "Reprends la frappe à ta dernière position enregistrée."
+                  : suggested.goal
+                : "Tu as terminé toutes les leçons. Ton calendrier de révision t’attend."}
           </p>
           <Link
             href={userId ? path : "/inscription?retour=" + encodeURIComponent(path)}
             className="button primary"
           >
-            {cta}
+            {!userId
+              ? "Commencer le parcours"
+              : !next
+                ? "Voir mes révisions"
+                : started.has(next)
+                  ? "Reprendre la leçon"
+                  : "Ouvrir la leçon"}
           </Link>
           {!userId && (
             <Link className="cover-secondary" href="/connexion?retour=/apprendre">
@@ -78,15 +73,14 @@ export default async function PathPage() {
         </div>
         <aside className="path-counter">
           <span>
-            <BookOpen size={16} /> Leçons validées
+            <BookOpen size={16} />
+            Leçons terminées
           </span>
           <strong>
-            {learned} <small>/ {course.length}</small>
+            {learned.size} <small>/ {course.length}</small>
           </strong>
-          <progress aria-label="Leçons validées" max={course.length} value={learned} />
-          <span>
-            {due.length ? due.length + " révision(s) à faire" : "Objectif · " + passMark + " % de précision"}
-          </span>
+          <progress aria-label="Leçons terminées" max={course.length} value={learned.size} />
+          <span>Un passage ouvre la leçon suivante.</span>
         </aside>
       </header>
       {account && !account.emailVerifiedAt && (
@@ -104,7 +98,6 @@ export default async function PathPage() {
           </header>
           {chapters.map((chapter, i) => {
             const group = course.filter((l) => l.unit === chapter.title);
-            const count = group.filter((l) => states.some((s) => s.lessonId === l.id && s.learnedAt)).length;
             return (
               <details
                 className="chapter"
@@ -116,7 +109,7 @@ export default async function PathPage() {
                   <span>
                     <strong>{chapter.title}</strong>
                     <small>
-                      {count} / {group.length} validées
+                      {group.filter((l) => learned.has(l.id)).length} / {group.length} terminées
                     </small>
                   </span>
                   <ChevronDown size={18} />
@@ -124,27 +117,21 @@ export default async function PathPage() {
                 <p className="chapter-description">{chapter.description}</p>
                 <ol className="lesson-list">
                   {group.map((l) => {
-                    const s = states.find((state) => state.lessonId === l.id);
-                    const partial = pending.find((a) => a.lessonId === l.id);
-                    const open = !!partial || unlocked(ids, l.id, states);
-                    const target = "/apprendre/" + l.id;
+                    const complete = learned.has(l.id);
+                    const available = started.has(l.id) || unlocked(ids, l.id, states);
+                    const target = (complete ? "/reviser/" : "/apprendre/") + l.id;
                     const body = (
                       <>
                         <span className="row-icon">
-                          {s?.learnedAt ? <Check /> : open ? <Play /> : <LockKeyhole />}
+                          {complete ? <Check /> : available ? <Play /> : <LockKeyhole />}
                         </span>
                         <span className="lesson-name">
                           <strong>{l.title}</strong>
                           <small>
-                            {partial
-                              ? "Reprendre à la série " + (partial.completedSeries + 1)
-                              : s
-                                ? s.lastAccuracy +
-                                  " % de précision · " +
-                                  s.reviewCount +
-                                  "/" +
-                                  reviewDays.length +
-                                  " rappels"
+                            {complete
+                              ? "Terminée · Revoir le geste"
+                              : started.has(l.id)
+                                ? "En cours · Reprendre"
                                 : l.goal}
                           </small>
                         </span>
@@ -152,7 +139,7 @@ export default async function PathPage() {
                     );
                     return (
                       <li key={l.id}>
-                        {open ? (
+                        {available ? (
                           <Link
                             className="lesson-row"
                             href={userId ? target : "/inscription?retour=" + encodeURIComponent(target)}
@@ -174,18 +161,14 @@ export default async function PathPage() {
           <section>
             <CalendarDays />
             <h2>Mes révisions</h2>
-            {due.length || upcoming.length ? (
-              <ul>
-                {[...due, ...upcoming].slice(0, 5).map((s) => (
-                  <li key={s.lessonId}>
-                    <Link href={"/apprendre/" + s.lessonId}>{findLesson(s.lessonId)?.title}</Link>
-                    <small>{isDue(s, today) ? "À faire aujourd’hui" : dateLabel(s.nextReviewAt!)}</small>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p>Après ta première validation, le geste revient à J+3, J+7 et J+30.</p>
-            )}
+            <p>
+              {due
+                ? due + " rappel" + (due > 1 ? "s sont prêts." : " est prêt.")
+                : "Les gestes déjà appris reviennent dans ton calendrier."}
+            </p>
+            <Link className="review-shortcut" href="/reviser">
+              Voir les révisions
+            </Link>
           </section>
           <section>
             <History />
@@ -196,7 +179,8 @@ export default async function PathPage() {
                   <li key={a.id}>
                     <span>{findLesson(a.lessonId)?.title}</span>
                     <small>
-                      {dateLabel(a.finishedAt!)} · {a.accuracy} %
+                      {a.kind === "initial" ? "Apprentissage" : "Révision"} · {dateLabel(a.finishedAt!)} ·{" "}
+                      {a.accuracy} %
                     </small>
                   </li>
                 ))}

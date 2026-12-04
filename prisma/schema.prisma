@@ -20,15 +20,15 @@ model User {
 }
 
 model AccountToken {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   userId      String
   purpose     String
-  digest      String   @unique
+  digest      String    @unique
   destination String
   version     Int
   issuedAt    DateTime?
   expiresAt   DateTime
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, purpose, issuedAt])
   @@index([expiresAt])
@@ -59,6 +59,9 @@ model LessonAttempt {
   thirdLine       String?
   completedSeries Int       @default(0)
   checkpoint      String    @default("[]")
+  typedCount      Int?
+  typingErrors    String    @default("{}")
+  saveVersion     Int       @default(0)
   startedAt       DateTime  @default(now())
   finishedAt      DateTime?
   accuracy        Int?

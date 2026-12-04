@@ -21,9 +21,9 @@ export function advance(
   now: Date,
 ): Schedule {
   const state = previous ?? { learnedAt: null, reviewCount: 0, nextReviewAt: null };
-  if (!passed) return state;
-  if (!state.learnedAt)
+  if (!state.learnedAt && kind === "initial")
     return { learnedAt: now, reviewCount: 0, nextReviewAt: afterDays(now, reviewDays[0]) };
+  if (!state.learnedAt || !passed) return state;
   // An optional session can cross its due date while paused. A completed
   // transfer counts for that review only if its generation is still current.
   if (kind === "initial" || startingCount !== state.reviewCount || !isDue(state, now)) return state;
@@ -38,14 +38,9 @@ export function unlocked(ids: string[], lessonId: string, states: LessonState[])
   return index >= 0 && (learned.has(lessonId) || ids.slice(0, index).every((id) => learned.has(id)));
 }
 
-export function nextLesson(ids: string[], states: LessonState[], now: Date) {
-  const due = states
-    .filter((s) => ids.includes(s.lessonId) && isDue(s, now))
-    .sort((a, b) => a.nextReviewAt!.getTime() - b.nextReviewAt!.getTime());
-  if (due.length) return { id: due[0].lessonId, reason: "review" as const };
+export function nextLearningLesson(ids: string[], states: Pick<LessonState, "lessonId" | "learnedAt">[]) {
   const learned = new Set(states.filter((s) => s.learnedAt).map((s) => s.lessonId));
-  const fresh = ids.find((id) => !learned.has(id));
-  return fresh ? { id: fresh, reason: "initial" as const } : null;
+  return ids.find((id) => !learned.has(id)) ?? null;
 }
 
 export function dateLabel(date: Date | string) {

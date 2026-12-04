@@ -6,7 +6,7 @@ import { Bookmark, CalendarDays, Keyboard } from "lucide-react";
 
 export async function AccountScreen({ signup, target }: { signup: boolean; target: unknown }) {
   const path =
-    typeof target === "string" && /^(?:\/apprendre(?:\/[a-z0-9-]+)?|\/compte)$/u.test(target)
+    typeof target === "string" && /^(?:\/(?:apprendre|reviser)(?:\/[a-z0-9-]+)?|\/compte)$/u.test(target)
       ? target
       : "/apprendre";
   if ((await getServerSession(authOptions))?.user?.id) redirect(path);
@@ -36,7 +36,7 @@ export async function AccountScreen({ signup, target }: { signup: boolean; targe
           </li>
           <li>
             <Bookmark size={17} />
-            La dernière série validée
+            Ta position dans la leçon
           </li>
           <li>
             <CalendarDays size={17} />

@@ -31,17 +31,6 @@ a.lesson-row:hover { border-color: var(--fir); background: #f0f3e8; }
 .lesson-name strong { font-size: 1.04rem; }
 .lesson-name small, .lesson-tag { font-size: .85rem; color: var(--muted); }
 .lesson-tag { margin-left: auto; text-align: right; }
-.learn-panel .lede { max-width: 60ch; }
-.learn-keyboard { padding: clamp(12px,2.4vw,23px); margin-block: 22px 10px; background: #e6eddd; border: 1px solid #b7c5ae; border-radius: 13px; }
-.learn-keyboard figcaption { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--fir); font-size: .9rem; margin-bottom: 12px; flex-wrap: wrap; }
-.key-map { max-width: 620px; margin-inline: auto; }
-.key-map-row { display: flex; justify-content: center; gap: clamp(2px,.5vw,5px); margin: 4px 0; }
-.key-map-row kbd { display: grid; place-items: center; flex: 1 1 0; min-width: 0; max-width: 44px; height: clamp(23px,3vw,34px); font: 480 clamp(.74rem,1.4vw,1.02rem)/1 var(--mono); color: #2b3c30; background: #fffcf0; border: 1px solid #939d8c; border-radius: 5px; box-shadow: 0 2px 0 #a9ae9e; position: relative; }
-.key-map-row kbd[data-home]::after { content: ""; width: 22%; height: 2px; position: absolute; bottom: 3px; background: #887a53; }
-.key-map-row kbd.lit { background: var(--coral); border: 2px solid var(--ink); color: var(--ink); }
-.key-map-row kbd.is-space { max-width: 47%; margin-top: 2px; }
-.phase-label { margin-top: 19px; font: .9rem/1.5 var(--mono); color: var(--fir); }
-.learn-panel .model, .play-panel .model { margin-top: 15px; }
 .learn-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
 .learn-controls .primary { margin: 0; }
 .text-button { padding: 8px 10px; border: 0; background: transparent; color: var(--fir); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
@@ -50,19 +39,6 @@ button.primary:not(:disabled) { cursor: pointer; }
 .quick-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 15px; }
 .quick-links a { padding: 7px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); text-underline-offset: 3px; }
 .game-panel { background: #eef2e5; }
-.learning-page { max-width: 1030px; padding-top: clamp(22px,3vw,40px); }
-.learn-panel.is-running { padding: clamp(20px,3vw,35px); }
-.learn-panel.is-running h1 { font-size: clamp(2.1rem,3.8vw,3.3rem); }
-.lesson-entry { min-width: 0; }
-.key-map-row kbd[data-rest]:not(.lit) { background: var(--lemon); }
-.rest-legend { margin-top: 12px; display: flex; justify-content: center; gap: 7px 17px; flex-wrap: wrap; color: var(--fir); font-size: .85rem; }
-@media (min-width: 850px) {
-  .lesson-exercise.with-guide { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-items: center; gap: 28px; }
-  .lesson-exercise .learn-keyboard { padding: 16px 12px; }
-  .lesson-exercise .key-map-row { gap: 3px; }
-  .lesson-exercise .key-map-row kbd { height: 29px; }
-  .lesson-exercise .model { margin-block: 12px 14px; padding: 15px; }
-}
 .play-result { margin-top: 24px; padding: 20px; border-radius: 12px; background: var(--sage); }
 .play-result p { margin-top: 8px; }
 @media (max-width: 650px) {

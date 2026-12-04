@@ -102,7 +102,7 @@ export default async function Home() {
               <br />à la mémoire.
             </h2>
             <p>
-              Chaque leçon suit la même progression. Tu peux t’arrêter après une série et reprendre plus tard.
+              Un passage continu pour découvrir le geste. Ta position est enregistrée pendant que tu tapes.
             </p>
           </div>
           <ol>
@@ -111,7 +111,7 @@ export default async function Home() {
               <div>
                 <h3>Placer les doigts</h3>
                 <p>
-                  Repère le relief de F et J. Le clavier indique quelle touche atteindre et avec quel doigt.
+                  Repère le relief de F et J. Les deux mains sur le clavier te montrent quel doigt déplacer.
                 </p>
               </div>
             </li>
@@ -148,7 +148,7 @@ export default async function Home() {
             {[
               [
                 "Faut-il créer un compte ?",
-                "Les modes Libre et Jouer sont accessibles immédiatement. Un compte sert à conserver le parcours Apprendre, les séries validées et les dates de révision.",
+                "Les modes Libre et Jouer sont accessibles immédiatement. Ton compte conserve ta position dans les leçons, tes bilans et tes dates de révision.",
               ],
               [
                 "Quel clavier utiliser ?",
@@ -156,11 +156,11 @@ export default async function Home() {
               ],
               [
                 "Comment une leçon est-elle validée ?",
-                "Termine les trois séries avec au moins 90 % de précision. Les erreurs corrigées entrent dans le bilan. Les leçons se font à ton rythme.",
+                "Tape le passage jusqu’au bout une fois. La leçon suivante se débloque immédiatement. Ta précision sert ensuite à guider les révisions.",
               ],
               [
                 "Puis-je reprendre plus tard ?",
-                "Dans Apprendre, la dernière série validée est enregistrée sur ton compte. Dans Libre, le brouillon de chaque texte reste sur ton navigateur.",
+                "Dans Apprendre, ta position de frappe est enregistrée sur ton compte. Dans Libre, le brouillon de chaque texte reste sur ton navigateur.",
               ],
             ].map(([q, a]) => (
               <details key={q}>

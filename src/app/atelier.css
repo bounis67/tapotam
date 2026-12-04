@@ -192,8 +192,6 @@ h3,
 }
 .stage-head span:first-child,
 .mode-meta,
-.lesson-goal,
-.lesson-brief span,
 .path-counter > span:first-child,
 .reader-meta span,
 .reader-time span,
@@ -903,62 +901,6 @@ summary::-webkit-details-marker {
 }
 .study-sidebar li a {
   text-underline-offset: 3px;
-}
-.lesson-goal,
-.lesson-brief,
-.series-track {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-.lesson-goal {
-  font-size: 1.08rem;
-  font-weight: 560;
-  color: var(--fir);
-  margin-top: 18px;
-}
-.lesson-brief {
-  margin-top: 14px;
-  gap: 13px;
-  color: var(--muted);
-  font-size: 0.88rem;
-}
-.lesson-brief svg {
-  width: 15px;
-  height: 15px;
-}
-.series-track {
-  gap: 4px;
-  margin: 19px 0 5px;
-}
-.series-track > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 9px;
-  font-size: 0.78rem;
-  border-radius: 6px;
-  background: #efefe7;
-  color: var(--muted);
-}
-.series-track [data-state="current"] {
-  background: #f8d7c8;
-  color: #552e23;
-}
-.series-track [data-state="done"] {
-  background: #e0ebd6;
-  color: #2e513c;
-}
-.series-track b {
-  font-family: var(--mono);
-}
-.checkpoint-note {
-  border-top: 1px solid var(--rule);
-  padding-top: 13px;
-  margin-top: 20px;
-  color: var(--muted);
-  font-size: 0.87rem;
 }
 .mode-icon {
   display: inline-grid;

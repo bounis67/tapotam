@@ -8,6 +8,7 @@ import "./ui.css";
 import "./globals.css";
 import "./learning.css";
 import "./atelier.css";
+import "./passage.css";
 export const metadata: Metadata = {
   title: { default: "Tapotam · L’atelier de frappe", template: "%s · Tapotam" },
   description:

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { course, lessonLines } from "../src/features/learn/curriculum.ts";
-import { advance, nextLesson, unlocked } from "../src/features/learn/schedule.ts";
+import { advance, nextLearningLesson, unlocked } from "../src/features/learn/schedule.ts";
 import { grade } from "../src/features/learn/grading.ts";
 
 const day = (n) => new Date(Date.UTC(2026, 11, 2 + n, 12));
@@ -28,10 +28,10 @@ test("Un essai anticipé, échoué ou déjà validé ne fait pas avancer les rap
   assert.deepEqual(advance(recalled, "review", 0, true, day(14)), recalled);
 });
 
-test("Une révision échue est proposée avant une nouvelle leçon", () => {
+test("Une révision échue ne prend jamais la place de la prochaine leçon", () => {
   const states = [{ ...acquired(), lessonId: ids[0], weakKeys: "j", lastAccuracy: 96 }];
-  assert.equal(nextLesson(ids, states, day(1)).id, ids[1]);
-  assert.deepEqual(nextLesson(ids, states, day(3)), { id: ids[0], reason: "review" });
+  assert.equal(nextLearningLesson(ids, states), ids[1]);
+  assert.equal(nextLearningLesson(ids, [{ ...states[0], nextReviewAt: day(-1) }]), ids[1]);
   assert.equal(unlocked(ids, ids[2], states), false);
   assert.equal(unlocked(ids, ids[1], states), true);
 });
@@ -40,7 +40,7 @@ test("Une lettre manquée est réintroduite avec une touche de contraste", () =>
   const [first, second] = lessonLines(course[0], true, "j");
   assert.match(first, /jj/);
   assert.match(first, /fj/);
-  assert.equal(second, course[0].recall[1]);
+  assert.ok(second.startsWith(course[0].recall[1]));
 });
 
 test("Le serveur vérifie les deux textes et calcule les résultats à partir des compteurs", () => {
@@ -53,16 +53,22 @@ test("Le serveur vérifie les deux textes et calcule les résultats à partir de
   assert.equal(grade(lines, reports.slice(1)), null);
   assert.equal(grade(lines, [{ text: "xx", errors: {} }, reports[1]]), null);
   assert.equal(grade(lines, [{ text: lines[0], errors: { x: 1 } }, reports[1]]), null);
-  assert.equal(advance(null, "initial", 0, false, day(0)).learnedAt, null);
+  assert.equal(calendar(advance(null, "initial", 0, false, day(0)).learnedAt), calendar(day(0)));
 });
 
 test("Les textes n’emploient que les caractères déjà introduits dans le parcours", () => {
   const available = new Set(" ");
   for (const lesson of course) {
     for (const ch of lesson.keys.toLowerCase()) available.add(ch);
-    for (const target of [...lesson.lines, ...lesson.recall]) {
-      assert.equal(target, target.trim());
-      for (const ch of target.toLowerCase()) assert.ok(available.has(ch), lesson.id + " : " + ch);
+    for (const variant of [
+      lessonLines(lesson, false, ""),
+      ...[0, 1, 2].map((n) => lessonLines(lesson, true, "", n)),
+    ]) {
+      assert.ok(variant.join(" ").length >= 100, lesson.id + " doit former un passage substantiel");
+      for (const target of variant) {
+        assert.equal(target, target.trim());
+        for (const ch of target.toLowerCase()) assert.ok(available.has(ch), lesson.id + " : " + ch);
+      }
     }
   }
 });
