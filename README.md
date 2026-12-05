@@ -22,7 +22,13 @@ Chaque leçon forme un passage continu. Le ruban défile au-dessus du clavier et
 
 L’onglet Apprentissage propose la prochaine leçon à découvrir. L’onglet Révisions regroupe les rappels indépendamment de la progression dans les leçons. Un rappel réussi à 90 % de précision fait avancer son calendrier. Les rappels sont prévus à J+3, J+7 et J+30 après la première validation. Une révision manquée reste à faire. Si l’élève reprend en retard, les intervalles restants repartent du rappel effectivement réussi (4 puis 23 jours). Un entraînement anticipé conserve l’échéance. Les échéances sont calculées en jours calendaires UTC.
 
-**Libre** propose seize textes originaux en quatre thèmes, des versions courtes ou intégrales et une bibliothèque de textes personnels. Brouillon, temps actif et bilan restent sur le navigateur. Les anciens échauffements restent accessibles. **Jouer** propose les cinq mots sans faute et le sprint de 30 ou 60 secondes, avec vocabulaire classique ou accentué. Les records sont conservés par formule. Ces deux modes sont accessibles sans compte.
+**Libre** ouvre sur les 37 chapitres du *Tour du monde en quatre-vingts jours*. Un passage court, cinq minutes de texte ou un chapitre entier reprennent au même caractère. Le marque-page est local en mode invité et synchronisé sur le compte après connexion. Le sommaire permet aussi d’explorer un chapitre sans déplacer ce marque-page. L’onglet « Textes et échauffements » conserve les seize textes originaux, les textes personnels et leurs brouillons.
+
+Le roman de Jules Verne est dans le domaine public. La transcription de Wikisource, ses crédits, les adaptations de présentation et la copie adaptée pour la frappe relèvent de la licence CC BY-SA 4.0. Les conditions de la licence Tapotam s’appliquent au logiciel. Les crédits figurent dans le lecteur et dans le fichier du roman. [Transcription et historique](https://fr.wikisource.org/wiki/Le_Tour_du_monde_en_quatre-vingts_jours/Texte_entier) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr).
+
+**Jouer** propose la traversée de la rivière avec les touches déjà travaillées, les cinq mots sans faute et le sprint de 30 ou 60 secondes. Les trois jeux et le mode Libre sont accessibles sans compte.
+
+Chaque leçon commence par un essai guidé. Le geste se revoit pendant le passage. Le guidage s’estompe dans le dernier quart et se réactive à la demande. Recommencer crée une tentative indépendante et conserve les acquis. En développement, les entrées de compte utilisent l’hôte local configuré dans `NEXTAUTH_URL`.
 
 ## Comptes et données
 

@@ -117,9 +117,9 @@ export function HandDiagram({ side, presses }: { side: Side; presses: Finger[] }
     >
       <defs>
         <linearGradient id={uid + "-skin"} x1="0" x2="1" y1="0" y2=".8">
-          <stop stopColor="#fce8d8" />
-          <stop offset=".62" stopColor="#f5d6bd" />
-          <stop offset="1" stopColor="#e9c2a8" />
+          <stop stopColor="#fff3dc" />
+          <stop offset=".52" stopColor="#f5d3b8" />
+          <stop offset="1" stopColor="#dbaf93" />
         </linearGradient>
         <linearGradient
           id={uid + "-fade"}
@@ -178,15 +178,18 @@ export function HandDiagram({ side, presses }: { side: Side; presses: Finger[] }
                 </>
               )}
               <g transform={"translate(" + pair(f.tip) + ") rotate(" + f.angle + ")"}>
-                <rect
-                  x={-nail}
-                  y={-f.radius * 0.55}
-                  width={nail * 2}
-                  height={f.radius * 0.98}
-                  rx={nail * 0.68}
+                <path
                   className="nail"
+                  vectorEffect="non-scaling-stroke"
+                  transform={"scale(" + nail + " " + f.radius * 0.7 + ")"}
+                  d="M -.91 .16 Q -1 -.51 -.66 -.65 Q 0 -.97 .66 -.65 Q 1 -.51 .91 .16 L .77 .48 Q .63 .72 0 .76 Q -.63 .71 -.77 .48 Z"
                 />
-                {active && <path className="touch-mark" d={"M " + -nail * 0.4 + " 0 H " + nail * 0.4} />}
+                {active && (
+                  <g className="contact-point">
+                    <circle r={f.radius * 0.31} />
+                    <circle r={f.radius * 0.14} />
+                  </g>
+                )}
               </g>
               <g className="joint-line" transform={"translate(" + pair(crease) + ") rotate(" + f.angle + ")"}>
                 <path
@@ -207,7 +210,7 @@ export function HandDiagram({ side, presses }: { side: Side; presses: Finger[] }
           );
         })}
         <g className="palm-crease" transform={"translate(" + pair(shift) + ")"}>
-          <path d="M -110 91 Q -100 110 -87 129 M -83 83 Q -80 101 -74 118 M -51 88 Q -55 104 -58 120 M -17 118 Q -31 132 -39 148" />
+          <path d="M -111 94 Q -106 106 -95 119 M -86 87 Q -82 97 -77 106 M -52 91 Q -53 101 -57 111 M -14 119 C -28 123 -38 137 -41 148" />
         </g>
       </g>
     </g>

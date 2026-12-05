@@ -72,23 +72,23 @@ export default async function Home() {
                 </span>
                 <h3>Libre</h3>
                 <p>
-                  Recopie un passage qui te plaît, ou apporte le tien. Retrouve ta place quand tu reviens.
+                  Recopie Jules Verne, passage après passage. Un marque-page te ramène à ta dernière frappe.
                 </p>
                 <span className="card-link">Choisir un texte</span>
               </div>
             </Link>
             <Link className="mode-card mode-game" href="/jouer">
               <div className="mode-art art-game" aria-hidden="true">
-                <span className="game-puck">5</span>
-                <kbd>30 s</kbd>
+                <span className="game-puck">F</span>
+                <kbd>J</kbd>
               </div>
               <div className="mode-info">
                 <span className="mode-meta">
                   <Gamepad2 />
-                  Précision et sprint
+                  Rivière, précision et sprint
                 </span>
                 <h3>Jouer</h3>
-                <p>Enchaîne cinq mots sans faute ou lance un sprint pour tenter de battre ton record.</p>
+                <p>Fais traverser la rivière à Tapotam avec les touches que tu connais, ou lance un défi de mots.</p>
                 <span className="card-link">Choisir un défi</span>
               </div>
             </Link>
@@ -102,7 +102,7 @@ export default async function Home() {
               <br />à la mémoire.
             </h2>
             <p>
-              Un passage continu pour découvrir le geste. Ta position est enregistrée pendant que tu tapes.
+              Essaie d’abord le geste en quelques frappes. Retrouve-le ensuite dans un passage, puis de mémoire.
             </p>
           </div>
           <ol>
@@ -160,7 +160,7 @@ export default async function Home() {
               ],
               [
                 "Puis-je reprendre plus tard ?",
-                "Dans Apprendre, ta position de frappe est enregistrée sur ton compte. Dans Libre, le brouillon de chaque texte reste sur ton navigateur.",
+                "Ton compte conserve ta place dans les leçons et ton marque-page du roman. Les textes personnels et les brouillons de l’atelier libre restent sur ce navigateur.",
               ],
             ].map(([q, a]) => (
               <details key={q}>

@@ -1,12 +1,15 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Pause, Play, RotateCcw } from "lucide-react";
+import { BookOpen, Check, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import { normalizeTyping } from "@/features/practice/scoring";
-import { savePassage, type ActiveLesson, type LessonOutcome, type Track } from "./actions";
+import { restartPassage, savePassage, type ActiveLesson, type LessonOutcome, type Track } from "./actions";
 import { course, type Lesson } from "./curriculum";
 import { KeyboardGuide } from "./keyboard";
-import { isDeadLetter } from "./keymap";
+import { guidance, isDeadLetter } from "./keymap";
+import { LessonPrimer, nameKey } from "./lesson-primer";
+import { mistakeSound } from "./audio";
+import { localRead, localWrite } from "@/features/play/local";
 import { dateLabel, passMark } from "./schedule";
 import {
   applyCharacters,
@@ -64,13 +67,31 @@ export function PassageRunner({
   lesson,
   number,
   track,
+  skipPrimer,
+  onRestart,
 }: {
   run: ActiveLesson;
   lesson: Lesson;
   number: number;
   track: Track;
+  skipPrimer: boolean;
+  onRestart: (run: ActiveLesson) => void;
 }) {
   const [view, setView] = useState(() => recover(run));
+  const [primer, setPrimer] = useState(() => {
+    if (skipPrimer || track === "review" || view.position || Object.keys(view.errors).length) return false;
+    try {
+      return !sessionStorage.getItem("tapotam:tuto:" + run.id);
+    } catch {
+      return true;
+    }
+  });
+  const [sound, setSound] = useState(() => localRead("tapotam:son-erreur", true));
+  const [restarting, setRestarting] = useState(false);
+  const [actualKey, setActualKey] = useState("");
+  const [manualCue, setManualCue] = useState<boolean | null>(null);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const restartingRef = useRef(false);
   const live = useRef(view),
     server = useRef<Position & { version: number }>(run);
   const mounted = useRef(false),
@@ -88,19 +109,24 @@ export function PassageRunner({
     [notice, setNotice] = useState("");
   const [problem, setProblem] = useState(""),
     [result, setResult] = useState<LessonOutcome | null>(null);
+  const [reopen, setReopen] = useState(false);
   const { id, text } = run;
   const drain = useCallback(async () => {
-    if (writing.current || finished.current) return;
+    if (writing.current || finished.current || restartingRef.current) return;
     writing.current = true;
     try {
-      while (!same(live.current, server.current) && !finished.current) {
+      while (!same(live.current, server.current) && !finished.current && !restartingRef.current) {
         const sent = live.current;
         const reply = await savePassage(id, server.current.version, {
           text: text.slice(0, sent.position),
           errors: sent.errors,
         });
+        if (restartingRef.current) break;
         if ("error" in reply) {
-          if (mounted.current) setProblem(reply.error);
+          if (mounted.current) {
+            setProblem(reply.error);
+            setReopen(!!reply.reopen);
+          }
           break;
         }
         if ("result" in reply) {
@@ -151,7 +177,6 @@ export function PassageRunner({
   useEffect(() => {
     mounted.current = true;
     queue();
-    if (window.matchMedia("(pointer:fine)").matches) input.current?.focus({ preventScroll: true });
     const hide = () => {
       if (document.hidden) queue(true);
     };
@@ -161,6 +186,7 @@ export function PassageRunner({
     return () => {
       mounted.current = false;
       document.removeEventListener("visibilitychange", hide);
+      if (pressTimer.current) clearTimeout(pressTimer.current);
       window.removeEventListener("pagehide", leave);
       if (timer.current) {
         clearTimeout(timer.current);
@@ -170,16 +196,25 @@ export function PassageRunner({
     };
   }, [queue, drain]);
   useEffect(() => {
+    if (!primer && window.matchMedia("(pointer:fine)").matches) input.current?.focus({ preventScroll: true });
+  }, [primer]);
+  useEffect(() => {
     if (result) resultTitle.current?.focus();
   }, [result]);
   function accept(field: HTMLInputElement) {
-    if (paused || finished.current) return;
+    if (paused || reopen || finished.current || restartingRef.current) return;
     const raw = normalizeTyping(field.value);
     const old = buffer.current;
     if (raw === old) return;
     buffer.current = raw;
     const inserted = insertedText(old, raw);
     const next = inserted ? applyCharacters(live.current, inserted, text) : { ...live.current, wrong: "" };
+    if (inserted) {
+      setActualKey(inserted.at(-1) ?? "");
+      if (pressTimer.current) clearTimeout(pressTimer.current);
+      pressTimer.current = setTimeout(() => setActualKey(""), 170);
+      if (next.errors !== live.current.errors) mistakeSound(sound);
+    }
     live.current = next;
     setView(next);
     setAccentReady(false);
@@ -199,9 +234,32 @@ export function PassageRunner({
   const done = view.position === text.length;
   const expected = text[view.position] ?? "";
   const progress = Math.floor((100 * view.position) / text.length);
+  const cue = manualCue ?? (track === "learn" && progress < 75);
+  function toggleSound() {
+    setSound(!sound);
+    localWrite("tapotam:son-erreur", !sound);
+  }
+  async function restart() {
+    if (restartingRef.current || done) return;
+    restartingRef.current = true;
+    setRestarting(true);
+    try {
+      const fresh = await restartPassage(id);
+      if ("error" in fresh) throw new Error(fresh.error);
+      try {
+        sessionStorage.removeItem("tapotam:frappe:" + id);
+      } catch {}
+      onRestart(fresh);
+    } catch (error) {
+      restartingRef.current = false;
+      setRestarting(false);
+      setProblem(error instanceof Error ? error.message : "Reprise interrompue. Réessaie.");
+    }
+  }
   const resume = () => {
     setPaused(false);
-    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+    if (!paused) input.current?.focus({ preventScroll: true });
+    else requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
   };
   if (result) {
     const following = course.find((l) => l.id === result.nextId);
@@ -256,6 +314,25 @@ export function PassageRunner({
       </section>
     );
   }
+  if (primer)
+    return (
+      <LessonPrimer
+        lesson={lesson}
+        number={number}
+        resume={view.position > 0}
+        sound={sound}
+        onSound={toggleSound}
+        onStart={() => {
+          try {
+            sessionStorage.setItem("tapotam:tuto:" + id, "1");
+          } catch {}
+          buffer.current = "";
+          composing.current = false;
+          setPaused(false);
+          setPrimer(false);
+        }}
+      />
+    );
   return (
     <section className="live-lesson" aria-labelledby="live-title">
       <header className="live-title">
@@ -264,21 +341,46 @@ export function PassageRunner({
             {track === "learn" ? "Apprentissage" : "Révision"} · Leçon {number} / {course.length}
           </p>
           <h1 id="live-title">{lesson.title}</h1>
+          <p className="live-goal">{lesson.goal}</p>
         </div>
-        <button
-          type="button"
-          className="rail-pause"
-          disabled={done}
-          onClick={() => {
-            if (paused) resume();
-            else {
-              setPaused(true);
+        <div className="lesson-tools">
+          <button
+            className="tool-key"
+            type="button"
+            onClick={() => {
               queue(true);
-            }
-          }}
-        >
-          {paused ? <Play size={15} /> : <Pause size={15} />} {paused ? "Reprendre" : "Pause"}
-        </button>
+              setPrimer(true);
+            }}
+            disabled={done || restarting}
+          >
+            <BookOpen /> Revoir le geste
+          </button>
+          <button
+            className="tool-key"
+            type="button"
+            aria-pressed={sound}
+            onClick={() => {
+              toggleSound();
+              if (!paused) input.current?.focus({ preventScroll: true });
+            }}
+          >
+            {sound ? <Volume2 /> : <VolumeX />} Son {sound ? "activé" : "coupé"}
+          </button>
+          <button
+            type="button"
+            className="rail-pause"
+            disabled={done || restarting}
+            onClick={() => {
+              if (paused) resume();
+              else {
+                setPaused(true);
+                queue(true);
+              }
+            }}
+          >
+            {paused ? <Play size={15} /> : <Pause size={15} />} {paused ? "Reprendre" : "Pause"}
+          </button>
+        </div>
       </header>
       <div className="type-console">
         <div className="rail-meta">
@@ -318,7 +420,7 @@ export function PassageRunner({
             aria-label="Frappe de la leçon"
             aria-describedby="passage-model passage-feedback"
             aria-invalid={!!view.wrong}
-            readOnly={paused || done}
+            readOnly={paused || done || restarting || reopen}
             type="text"
             autoCapitalize="none"
             autoComplete="off"
@@ -352,28 +454,37 @@ export function PassageRunner({
             }}
             onDrop={(e) => e.preventDefault()}
           />
-          {paused && (
+          {(paused || !focused) && !done && !restarting && !reopen && (
             <button type="button" className="rail-resume" onClick={resume}>
-              <Play size={16} /> Reprendre la frappe
+              <Play size={16} /> {paused ? "Reprendre la frappe" : "Reprendre ici"}
             </button>
           )}
         </div>
         <div className="rail-under">
           <p id="passage-feedback" role="status">
-            {notice ||
-              (paused
-                ? "En pause."
-                : done
-                  ? problem
-                    ? "Passage terminé. Le bilan reste à enregistrer."
-                    : "Fin du passage. Enregistrement du bilan…"
-                  : view.wrong
-                    ? "Tape " +
-                      (expected === " " ? "Espace" : expected.toUpperCase()) +
-                      " pour corriger et continuer."
-                    : focused
-                      ? "Le texte avance au fil de ta frappe."
-                      : "Clique sur la ligne pour taper.")}
+            {reopen
+              ? "Le passage actif se trouve dans un autre onglet."
+              : restarting
+                ? "Reprise depuis le début…"
+                : paused
+                  ? "En pause."
+                  : done
+                    ? problem
+                      ? "Passage terminé. Le bilan reste à enregistrer."
+                      : "Fin du passage. Enregistrement du bilan…"
+                    : !focused
+                      ? "La frappe est suspendue. Choisis « Reprendre ici » pour continuer."
+                      : notice ||
+                        (view.wrong
+                          ? nameKey(view.wrong) +
+                            " tapé. Essaie " +
+                            nameKey(expected) +
+                            " · " +
+                            guidance(expected, accentReady).hint +
+                            "."
+                          : cue
+                            ? "Suis la lettre au curseur."
+                            : "Essaie de mémoire. Tu peux réafficher le guidage.")}
           </p>
           <span className="rail-percent">{progress} %</span>
         </div>
@@ -382,19 +493,42 @@ export function PassageRunner({
       {problem && (
         <div className="save-error" role="alert">
           {problem}{" "}
-          <button type="button" className="text-button" onClick={() => queue(true)}>
-            <RotateCcw size={14} />
-            Réessayer
-          </button>
+          {reopen ? (
+            <button type="button" className="text-button" onClick={() => window.location.reload()}>
+              Retrouver le passage actif
+            </button>
+          ) : (
+            <button type="button" className="text-button" onClick={() => queue(true)}>
+              <RotateCcw size={14} /> Réessayer
+            </button>
+          )}
         </div>
       )}
       <KeyboardGuide
         expected={expected}
         accentReady={accentReady}
         showHands={hands}
+        showCue={cue || !!view.wrong}
+        pressed={actualKey}
         onToggleHands={toggleHands}
       />
-      <p className="gesture-instruction">{lesson.gesture}</p>
+      <div className="passage-bottom">
+        <button
+          className="tool-key"
+          type="button"
+          aria-pressed={cue}
+          disabled={done}
+          onClick={() => {
+            setManualCue(!cue);
+            if (!paused) input.current?.focus({ preventScroll: true });
+          }}
+        >
+          {cue ? "Masquer le guidage" : "Afficher le guidage"}
+        </button>
+        <button className="tool-key" type="button" disabled={done || restarting} onClick={restart}>
+          <RotateCcw /> Recommencer le passage
+        </button>
+      </div>
     </section>
   );
 }

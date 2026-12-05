@@ -45,6 +45,7 @@ test("Les migrations conservent les comptes, les acquis et les anciennes séance
       4,
     );
     db.exec(migration("20261204000000_continuous_lessons"));
+    db.exec(migration("20261205000000_reader_and_restarts"));
     const restored = db
       .prepare("SELECT learnedAt,nextReviewAt FROM LessonProgress WHERE lessonId='les-reperes'")
       .get();

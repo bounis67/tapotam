@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
@@ -9,12 +11,14 @@ import "./globals.css";
 import "./learning.css";
 import "./atelier.css";
 import "./passage.css";
+import "./workshop.css";
 export const metadata: Metadata = {
   title: { default: "Tapotam · L’atelier de frappe", template: "%s · Tapotam" },
   description:
-    "Apprends la dactylographie en français. Un parcours AZERTY, des textes libres, deux jeux de frappe et des révisions espacées.",
+    "Apprends à taper sur AZERTY, révise tes gestes, traverse la rivière et recopie des romans français à ton rythme.",
 };
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const session = await getServerSession(authOptions);
   return (
     <html lang="fr" className={GeistSans.variable + " " + GeistMono.variable}>
       <body>
@@ -27,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <span aria-hidden="true" className="brand-key logo-keycap" />
               tapotam
             </Link>
-            <MainNav />
+            <MainNav session={session} />
           </div>
         </header>
         {children}

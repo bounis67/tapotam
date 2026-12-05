@@ -17,6 +17,16 @@ model User {
   progress        LessonProgress[]
   attempts        LessonAttempt[]
   tokens          AccountToken[]
+  bookmarks       BookBookmark[]
+}
+
+model BookBookmark {
+  userId   String
+  bookId   String
+  position Int    @default(0)
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, bookId])
 }
 
 model AccountToken {
@@ -62,6 +72,7 @@ model LessonAttempt {
   typedCount      Int?
   typingErrors    String    @default("{}")
   saveVersion     Int       @default(0)
+  replacedBy      String?
   startedAt       DateTime  @default(now())
   finishedAt      DateTime?
   accuracy        Int?

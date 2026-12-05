@@ -6,6 +6,8 @@ import { TypedModel } from "@/features/practice/typed-model";
 import { Button } from "@/components/ui/button";
 import { clearLocal, duration, localRead, localWrite, useBrowserReady } from "./local";
 import { useClock } from "./use-clock";
+import { RiverCrossing } from "./river-crossing";
+import styles from "./river.module.css";
 
 type Mode = "precision" | "sprint";
 type Level = "classique" | "accents";
@@ -369,6 +371,15 @@ function Game() {
     </section>
   );
 }
-export function GameRoom() {
-  return useBrowserReady() ? <Game /> : <p role="status">Ouverture des jeux…</p>;
+export function GameRoom({ knownKeys, collectionOwner }: { knownKeys: string; collectionOwner: string }) {
+  const ready = useBrowserReady();
+  return (
+    <>
+      <RiverCrossing key={collectionOwner} knownKeys={knownKeys} collectionOwner={collectionOwner} />
+      <section id="autres-defis" className={styles.classics} aria-labelledby="titres-defis">
+        <h2 id="titres-defis">Les défis de mots</h2>
+        {ready ? <Game /> : <p role="status">Ouverture des défis…</p>}
+      </section>
+    </>
+  );
 }

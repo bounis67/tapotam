@@ -17,7 +17,8 @@ export type LessonOutcome = {
   nextReview: string | null;
   nextId: string | null;
 };
-type Save = { error: string } | { saved: Position & { version: number } } | { result: LessonOutcome };
+type Save =
+  { error: string; reopen?: boolean } | { saved: Position & { version: number } } | { result: LessonOutcome };
 
 const ids = course.map((item) => item.id);
 export async function beginLesson(
@@ -35,15 +36,17 @@ export async function beginLesson(
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId)
   )
     return { error: "Séance indisponible." };
+  const active = {
+    userId,
+    lessonId,
+    finishedAt: null,
+    replacedBy: null,
+    kind: track === "learn" ? "initial" : { in: ["practice", "review"] },
+  };
   const [states, open] = await Promise.all([
     db.lessonProgress.findMany({ where: { userId } }),
     db.lessonAttempt.findFirst({
-      where: {
-        userId,
-        lessonId,
-        finishedAt: null,
-        kind: track === "learn" ? "initial" : { in: ["practice", "review"] },
-      },
+      where: active,
       orderBy: [{ typedCount: "desc" }, { completedSeries: "desc" }, { startedAt: "desc" }],
     }),
   ]);
@@ -56,7 +59,7 @@ export async function beginLesson(
   const kind: RunKind = track === "learn" ? "initial" : isDue(previous, new Date()) ? "review" : "practice";
   const [firstLine, secondLine, thirdLine] = lessonLines(
     lesson,
-    track === "review",
+    kind === "review",
     previous?.weakKeys ?? "",
     previous?.reviewCount ?? 0,
   );
@@ -64,35 +67,109 @@ export async function beginLesson(
   if (open && open.typedCount === null && open.completedSeries === 0) {
     // An untouched legacy exercise can take the longer text. Preserve every existing checkpoint.
     await db.lessonAttempt.updateMany({
-      where: { id: open.id, userId, finishedAt: null, typedCount: null, completedSeries: 0 },
+      where: {
+        id: open.id,
+        userId,
+        finishedAt: null,
+        replacedBy: null,
+        typedCount: null,
+        completedSeries: 0,
+      },
       data: { firstLine, secondLine, thirdLine, typedCount: 0 },
     });
     run = await db.lessonAttempt.findUniqueOrThrow({ where: { id: open.id } });
   }
-  if (!run)
-    run = await db.lessonAttempt.upsert({
-      where: { id: attemptId },
-      update: {},
-      create: {
-        id: attemptId,
-        userId,
-        lessonId,
-        kind,
-        reviewCount: previous?.reviewCount ?? 0,
-        firstLine,
-        secondLine,
-        thirdLine,
-        typedCount: 0,
-      },
+  if (!run) {
+    run = await db.$transaction(async (tx) => {
+      // Creating a fresh run and restarting from another tab can race.
+      const current = await tx.lessonAttempt.findFirst({ where: active });
+      if (current) return current;
+      if (
+        track === "learn" &&
+        (
+          await tx.lessonProgress.findUnique({
+            where: { userId_lessonId: { userId, lessonId } },
+            select: { learnedAt: true },
+          })
+        )?.learnedAt
+      )
+        return null;
+      return tx.lessonAttempt.upsert({
+        where: { id: attemptId },
+        update: {},
+        create: {
+          id: attemptId,
+          userId,
+          lessonId,
+          kind,
+          reviewCount: previous?.reviewCount ?? 0,
+          firstLine,
+          secondLine,
+          thirdLine,
+          typedCount: 0,
+        },
+      });
     });
+    if (!run) {
+      const latest = await db.lessonProgress.findMany({
+        where: { userId },
+        select: { lessonId: true, learnedAt: true },
+      });
+      return { completed: true, nextId: nextLearningLesson(ids, latest) };
+    }
+  }
   if (
     run.userId !== userId ||
     run.lessonId !== lessonId ||
     run.finishedAt ||
+    run.replacedBy ||
     (run.kind === "initial") !== (track === "learn")
   )
     return { error: "Rouvre ton parcours pour retrouver la bonne séance." };
   return { id: run.id, ...readStream(run), version: run.saveVersion };
+}
+
+// A distinct attempt also isolates delayed checkpoints arriving from another tab.
+export async function restartPassage(id: string): Promise<ActiveLesson | { error: string }> {
+  const userId = (await getServerSession(authOptions))?.user?.id;
+  if (!userId || typeof id !== "string" || id.length > 64)
+    return { error: "Reconnecte-toi pour recommencer." };
+  return db.$transaction(async (tx) => {
+    const old = await tx.lessonAttempt.findFirst({ where: { id, userId } });
+    if (!old || old.finishedAt) return { error: "Ce passage est déjà clos. Retrouve-le dans tes révisions." };
+    const nextId = old.replacedBy ?? crypto.randomUUID();
+    if (!old.replacedBy) {
+      const lock = await tx.lessonAttempt.updateMany({
+        where: {
+          userId,
+          lessonId: old.lessonId,
+          kind: old.kind === "initial" ? "initial" : { in: ["practice", "review"] },
+          replacedBy: null,
+          finishedAt: null,
+        },
+        data: { replacedBy: nextId },
+      });
+      if (!lock.count) return { error: "La séance a changé dans un autre onglet. Rouvre la leçon." };
+      await tx.lessonAttempt.create({
+        data: {
+          id: nextId,
+          userId,
+          lessonId: old.lessonId,
+          kind: old.kind,
+          reviewCount: old.reviewCount,
+          firstLine: old.firstLine,
+          secondLine: old.secondLine,
+          thirdLine: old.thirdLine,
+          typedCount: 0,
+        },
+      });
+    }
+    const fresh = await tx.lessonAttempt.findFirst({
+      where: { id: nextId, userId, finishedAt: null, replacedBy: null },
+    });
+    if (!fresh) return { error: "La séance a changé. Rouvre la leçon pour la retrouver." };
+    return { id: fresh.id, ...readStream(fresh), version: fresh.saveVersion };
+  });
 }
 
 export async function savePassage(id: string, version: number, report: LineReport): Promise<Save> {
@@ -102,6 +179,7 @@ export async function savePassage(id: string, version: number, report: LineRepor
     return { error: "Séance introuvable." };
   const run = await db.lessonAttempt.findFirst({ where: { id, userId } });
   if (!run) return { error: "Séance introuvable." };
+  if (run.replacedBy) return { error: "Ce passage a été recommencé dans un autre onglet.", reopen: true };
   const previous = readStream(run);
   if (!report || typeof report.text !== "string" || !previous.text.startsWith(report.text))
     return { error: "La saisie ne correspond pas à cette leçon." };
@@ -135,7 +213,7 @@ export async function savePassage(id: string, version: number, report: LineRepor
   const now = new Date();
   const saved = await db.$transaction(async (tx) => {
     const change = await tx.lessonAttempt.updateMany({
-      where: { id, userId, finishedAt: null, saveVersion: version },
+      where: { id, userId, finishedAt: null, replacedBy: null, saveVersion: version },
       data: {
         typedCount: position,
         typingErrors: JSON.stringify(report.errors),
@@ -171,6 +249,7 @@ export async function savePassage(id: string, version: number, report: LineRepor
     }
     return tx.lessonAttempt.findUniqueOrThrow({ where: { id } });
   });
+  if (saved.replacedBy) return { error: "Ce passage a été recommencé dans un autre onglet.", reopen: true };
   if (saved.finishedAt) {
     revalidatePath("/apprendre");
     revalidatePath("/reviser");

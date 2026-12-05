@@ -538,7 +538,7 @@ function Studio() {
         </div>
       </div>
       <button className="text-button local-clear" type="button" onClick={erase}>
-        Effacer mes données du mode Libre
+        Effacer mes textes et brouillons
       </button>
     </>
   );

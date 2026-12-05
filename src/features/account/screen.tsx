@@ -1,15 +1,22 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { canonicalizeLocalAccount } from "@/lib/local-account-origin";
 import { AccountForm } from "./form";
 import { Bookmark, CalendarDays, Keyboard } from "lucide-react";
 
 export async function AccountScreen({ signup, target }: { signup: boolean; target: unknown }) {
   const path =
-    typeof target === "string" && /^(?:\/(?:apprendre|reviser)(?:\/[a-z0-9-]+)?|\/compte)$/u.test(target)
+    typeof target === "string" &&
+    /^(?:\/(?:apprendre|reviser|libre)(?:\/[a-z0-9-]+)?|\/libre\/le-tour-du-monde\?marque=[0-9]{1,7}|\/compte)$/u.test(
+      target,
+    )
       ? target
       : "/apprendre";
   if ((await getServerSession(authOptions))?.user?.id) redirect(path);
+  await canonicalizeLocalAccount(
+    (signup ? "/inscription" : "/connexion") + "?retour=" + encodeURIComponent(path),
+  );
   return (
     <main id="contenu" className="shell account-entry">
       <section className="work-panel">

@@ -9,6 +9,7 @@ type Started = Awaited<ReturnType<typeof beginLesson>>;
 export function LessonPlayer({ lesson, number, track }: { lesson: Lesson; number: number; track: Track }) {
   const [started, setStarted] = useState<Started | null>(null);
   const [retry, setRetry] = useState(0);
+  const [skipPrimer, setSkipPrimer] = useState(false);
   const request = useRef<Promise<Started> | null>(null);
   const attempt = useRef("");
   useEffect(() => {
@@ -28,7 +29,20 @@ export function LessonPlayer({ lesson, number, track }: { lesson: Lesson; number
     };
   }, [lesson.id, track, retry]);
   if (started && "id" in started)
-    return <PassageRunner key={started.id} run={started} lesson={lesson} number={number} track={track} />;
+    return (
+      <PassageRunner
+        key={started.id}
+        run={started}
+        lesson={lesson}
+        number={number}
+        track={track}
+        skipPrimer={skipPrimer}
+        onRestart={(fresh) => {
+          setSkipPrimer(true);
+          setStarted(fresh);
+        }}
+      />
+    );
   if (started && "completed" in started) {
     const following = course.find((item) => item.id === started.nextId);
     return (

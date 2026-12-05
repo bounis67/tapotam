@@ -5,6 +5,7 @@ import { GuideNav } from "@/features/design/guide-nav";
 import { KeyboardSpecimen } from "@/features/design/keyboard-specimen";
 import { Palette } from "@/features/design/palette";
 import { SessionDialog } from "@/features/design/typing-specimen";
+import { GesturePreview } from "@/features/learn/gesture-preview";
 import "./guide.css";
 
 export const metadata: Metadata = {
@@ -58,6 +59,7 @@ export default function DesignPage() {
           <p>Manipule les composants shadcn/ui pour comparer leurs variantes et vérifier leur comportement au clavier.</p>
         </header>
         <ComponentsShowcase />
+        <div className="da-gesture"><div><h3>Le clavier de la leçon</h3><p>Le corail relie le doigt à la touche attendue. Un deuxième accent indique la touche modificatrice. Les reliefs de F et J restent visibles quand le guidage s’efface.</p></div><GesturePreview demo="fjdk"/></div>
       </section>
       <section id="principes" className="guide-section" aria-labelledby="principles-title">
         <header className="section-lead"><h2 id="principles-title">Principes d’usage</h2></header>

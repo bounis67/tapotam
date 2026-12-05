@@ -6,7 +6,7 @@ import { join, resolve } from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, expect } from "playwright/test";
-import { course } from "../src/features/learn/curriculum.ts";
+import { course, lessonDemo } from "../src/features/learn/curriculum.ts";
 
 const parent = resolve(process.env.TAPOTAM_QA_DIR || ".local/qa");
 await mkdir(parent, { recursive: true });
@@ -68,7 +68,14 @@ const rail = (page) => page.getByRole("textbox", { name: "Frappe de la leçon" }
 async function position(page) {
   return Number(await page.locator(".rail-window").getAttribute("data-position"));
 }
+async function openPassage(page) {
+  const skip = page.getByRole("button", { name: "Passer le tuto", exact: true });
+  await expect(skip.or(rail(page)).first()).toBeVisible();
+  if (await skip.isVisible()) await skip.click();
+  await expect(rail(page)).toBeEditable();
+}
 async function finishPassage(page, review = false) {
+  await openPassage(page);
   const field = rail(page);
   await expect(field).toBeEditable();
   const target = await page.locator("#passage-model").textContent();
@@ -96,6 +103,14 @@ try {
   });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 940 } });
   const page = await ctx.newPage();
+  await page.addInitScript(() => {
+    window.tapotamTestTones = 0;
+    const oscillator = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      window.tapotamTestTones++;
+      return oscillator.call(this);
+    };
+  });
   page.setDefaultTimeout(18000);
   await page.goto(origin);
   const accountNav = page.getByRole("navigation", { name: "Compte", exact: true });
@@ -142,12 +157,39 @@ try {
   await check.getByRole("button", { name: "Confirmer mon adresse" }).click();
   await expect(check.locator("main [role=alert]")).toContainText("déjà été utilisé");
   const input = rail(page);
+  const guide = page.getByRole("textbox", { name: "Essai guidé" });
+  await expect(guide).toBeEditable();
+  await page.screenshot({ path: join(tmp, "tutoriel.png"), animations: "disabled" });
+  await guide.press("g");
+  await expect(page.locator(".trial-feedback")).toContainText("G tapé");
+  await expect.poll(() => page.evaluate(() => window.tapotamTestTones)).toBeGreaterThan(0);
+  await guide.pressSequentially(lessonDemo(course[0]));
+  await page.getByRole("button", { name: "Commencer le passage" }).click();
   await expect(input).toBeEditable();
   const target = await page.locator("#passage-model").textContent();
   assert.ok(target.length >= 110);
   assert.equal(await page.locator(".svg-hand").count(), 2);
   assert.equal(await page.locator(".svg-hand [data-digit]").count(), 10);
   await expect(page.locator('[data-digit="right-index"]')).toHaveAttribute("data-primary", "true");
+  await page.getByRole("button", { name: "Son activé" }).click();
+  const muted = await page.evaluate(() => window.tapotamTestTones);
+  await input.press("g");
+  assert.equal(await page.evaluate(() => window.tapotamTestTones), muted);
+  await page.getByRole("button", { name: "Son coupé" }).click();
+  await page.locator(".finger-reference > summary").click();
+  await expect(page.getByRole("button", { name: "Reprendre ici" })).toBeVisible();
+  await page.keyboard.press("j");
+  assert.equal(await position(page), 0);
+  await page.getByRole("button", { name: "Reprendre ici" }).click();
+  await page.keyboard.press("j");
+  await expect(page.locator(".rail-window")).toHaveAttribute("data-position", "1");
+  await page.getByRole("button", { name: "Revoir le geste" }).click();
+  await page.getByRole("button", { name: "Reprendre le passage" }).click();
+  await input.press("j");
+  await expect(page.locator(".rail-window")).toHaveAttribute("data-position", "2");
+  await page.getByRole("button", { name: "Recommencer le passage" }).click();
+  await expect(page.locator(".rail-window")).toHaveAttribute("data-position", "0");
+  assert.equal(db.prepare("SELECT count(*) n FROM LessonAttempt WHERE replacedBy IS NOT NULL").get().n, 1);
   await input.pressSequentially("x".repeat(28));
   await expect(page.locator(".wrong-key")).toHaveText("x");
   await input.press("Backspace");
@@ -176,7 +218,10 @@ try {
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect
     .poll(
-      () => db.prepare("SELECT typedCount FROM LessonAttempt WHERE lessonId='les-reperes'").get()?.typedCount,
+      () =>
+        db
+          .prepare("SELECT typedCount FROM LessonAttempt WHERE lessonId='les-reperes' AND replacedBy IS NULL")
+          .get()?.typedCount,
     )
     .toBe(3);
   await page.reload();
@@ -202,6 +247,7 @@ try {
   assert(first.lastAccuracy < 90);
   assert.equal(first.reviewCount, 0);
   await page.getByRole("link", { name: /Leçon suivante.*Ajouter D et K/ }).click();
+  await openPassage(page);
   await expect(input).toBeEditable();
   assert.match(await page.locator("#passage-model").textContent(), /jd dj/);
   await page.goto(origin + "/apprendre/bilan");
@@ -222,7 +268,8 @@ try {
     "2020-01-01T00:00:00.000+00:00",
   );
   await page.goto(origin + "/apprendre");
-  await expect(page.locator(".path-cover h1")).toHaveText("Ajouter D et K");
+  await expect(page.locator("#path-title")).toHaveText("Ajouter D et K");
+  await page.screenshot({ path: join(tmp, "parcours.png"), animations: "disabled" });
   await page
     .getByRole("navigation", { name: "Choisir une phase" })
     .getByRole("link", { name: /Révisions/ })
@@ -237,6 +284,7 @@ try {
   );
   for (const lesson of course.slice(1)) {
     await page.goto(origin + "/apprendre/" + lesson.id);
+    await openPassage(page);
     if (lesson.id === "adresses") {
       await expect(rail(page)).toBeEditable();
       await expect(page.locator('[data-key="altgr"]')).toHaveAttribute("data-lit", "modifier");
@@ -257,11 +305,12 @@ try {
       await rail(page).press("f");
       await expect(page.locator('[data-key="g"]')).toHaveAttribute("data-lit", "primary");
       const separation = await page.locator(".gesture-svg").evaluate((svg) => {
-        const key = svg.querySelector('[data-key="g"] rect'),
+        const key = svg.querySelector('[data-key="g"] .key-top'),
           tip = svg.querySelector('[data-digit="left-index"] .nail').parentElement;
+        const bounds = key.getBBox();
         const center = new DOMPoint(
-          key.x.baseVal.value + key.width.baseVal.value / 2,
-          key.y.baseVal.value + key.height.baseVal.value / 2,
+          bounds.x + bounds.width / 2,
+          bounds.y + bounds.height / 2,
         ).matrixTransform(key.getScreenCTM());
         const contact = new DOMPoint(0, 0).matrixTransform(tip.getScreenCTM());
         return Math.hypot(center.x - contact.x, center.y - contact.y);
@@ -344,7 +393,74 @@ try {
   await student.goto(origin + "/inscription");
   await auth(student, "second-" + email, pass, true);
   await expect(student).toHaveURL(origin + "/apprendre");
-  await expect(student.locator(".path-counter strong")).toHaveText("0 / " + course.length);
+  await expect(student.locator("#path-title")).toHaveText(course[0].title);
+  const serverRendered = await browser.newContext({
+    javaScriptEnabled: false,
+    storageState: await other.storageState(),
+  });
+  const initialHeader = await serverRendered.newPage();
+  await initialHeader.goto(origin + "/apprendre");
+  await expect(
+    initialHeader
+      .getByRole("navigation", { name: "Compte", exact: true })
+      .getByRole("link", { name: "Mon compte" }),
+  ).toBeVisible();
+  await serverRendered.close();
+  const alias = await other.newPage();
+  await alias.goto(origin.replace("127.0.0.1", "localhost") + "/apprendre");
+  await expect(alias).toHaveURL(origin + "/apprendre");
+  await expect(alias.getByRole("link", { name: "Mon compte", exact: true })).toBeVisible();
+  await alias.close();
+  const bookUrl = origin + "/libre/le-tour-du-monde";
+  await student.goto(bookUrl);
+  const bookField = student.getByRole("textbox", { name: "Frappe du livre" });
+  const book = student.locator(".book-reader");
+  await expect(bookField).toBeEditable();
+  const opening = await student.locator("#book-model").textContent();
+  assert(
+    opening.endsWith("attirer l'attention."),
+    "Le premier épisode se termine à la fin de la phrase de Jules Verne.",
+  );
+  await bookField.press("x");
+  await expect(student.locator("#book-feedback")).toContainText("Tu as tapé x");
+  await expect(student.locator(".book-bookmark")).not.toContainText("Enregistrement…");
+  await bookField.pressSequentially(opening.slice(0, 11));
+  await expect(book).toHaveAttribute("data-position", "11");
+  await student.getByRole("button", { name: "Cinq minutes", exact: true }).click();
+  await expect(student.getByRole("button", { name: "Cinq minutes", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(bookField).toBeEditable();
+  assert((await student.locator("#book-model").textContent()).startsWith(opening.slice(11, 24)));
+  await expect.poll(() => db.prepare("SELECT position FROM BookBookmark").get()?.position).toBe(11);
+  const secondDevice = await browser.newContext();
+  const reader = await secondDevice.newPage();
+  await reader.goto(origin + "/connexion");
+  await auth(reader, "second-" + email, pass);
+  await expect(reader).toHaveURL(origin + "/apprendre");
+  await reader.goto(bookUrl);
+  await expect(reader.locator(".book-reader")).toHaveAttribute("data-position", "11");
+  await reader.goto(bookUrl + "?chapitre=37");
+  await expect(reader.getByRole("heading", { level: 1 })).toHaveText("Chapitre 37");
+  await reader
+    .getByRole("textbox", { name: "Frappe du livre" })
+    .pressSequentially((await reader.locator("#book-model").textContent()).slice(0, 3));
+  await reader.getByRole("link", { name: "Retrouver mon marque-page" }).click();
+  await expect(reader.locator(".book-reader")).toHaveAttribute("data-position", "11");
+  await secondDevice.close();
+  const anonymousReader = await browser.newContext();
+  const traveler = await anonymousReader.newPage();
+  await traveler.goto(bookUrl.replace("127.0.0.1", "localhost"));
+  await traveler.getByRole("textbox", { name: "Frappe du livre" }).pressSequentially(opening.slice(0, 19));
+  await traveler.getByRole("link", { name: "Garder ma place sur mon compte" }).click();
+  await auth(traveler, "second-" + email, pass);
+  await expect(traveler).toHaveURL(bookUrl + "?marque=19");
+  await traveler.getByRole("button", { name: "Reprendre mon marque-page invité" }).click();
+  await expect(traveler.locator(".book-reader")).toHaveAttribute("data-position", "19");
+  await expect.poll(() => db.prepare("SELECT position FROM BookBookmark").get()?.position).toBe(19);
+  await anonymousReader.close();
+  console.log("Compte retrouvé sur les deux adresses locales et marque-page repris sur un autre appareil.");
   await guest.goto(origin + "/compte");
   const del = guest
     .locator("details")
@@ -356,7 +472,7 @@ try {
   await expect(del.getByRole("status")).toContainText("supprimés");
   assert.equal(db.prepare("SELECT count(*) n FROM LessonProgress").get().n, 0);
   console.log("Vérification, récupération, révocation, changement d’adresse et suppression validés.");
-  await page.goto(origin + "/libre");
+  await page.goto(origin + "/libre?onglet=textes");
   await expect(page.getByRole("heading", { name: "Bibliothèque" })).toBeVisible();
   await page.getByText("Ajouter mon texte", { exact: true }).click();
   await page.getByLabel("Titre", { exact: true }).fill("Mon passage");
@@ -365,7 +481,7 @@ try {
   await expect(page.locator(".reading-desk h2")).toHaveText("Mon passage");
   const tf = page.getByLabel("Ta frappe", { exact: true });
   const idleTab = await ctx.newPage();
-  await idleTab.goto(origin + "/libre");
+  await idleTab.goto(origin + "/libre?onglet=textes");
   await expect(idleTab.locator(".reading-desk h2")).toHaveText("Mon passage");
   await tf.pressSequentially("J'ai");
   await idleTab.goto(origin + "/aide");
@@ -376,7 +492,7 @@ try {
   await page.getByRole("button", { name: "Terminer le texte" }).click();
   await expect(page.getByRole("heading", { name: "Texte terminé." })).toBeVisible();
   const longTitle = "Bibliothèque".repeat(6);
-  await idleTab.goto(origin + "/libre");
+  await idleTab.goto(origin + "/libre?onglet=textes");
   await idleTab.getByText("Ajouter mon texte", { exact: true }).click();
   await idleTab.getByLabel("Titre", { exact: true }).fill(longTitle);
   await idleTab.getByLabel("Mon texte", { exact: true }).fill("Texte écrit dans le deuxième onglet.");
@@ -420,6 +536,7 @@ try {
       "/reviser",
       "/apprendre/les-reperes",
       "/libre",
+      "/libre/le-tour-du-monde",
       "/jouer",
       "/compte",
       "/da",
@@ -433,6 +550,7 @@ try {
     }
     if (width === 390) {
       await student.goto(origin + "/apprendre/les-reperes");
+      await openPassage(student);
       await expect(rail(student)).toBeEditable();
       await expect(student.locator(".svg-hand")).toHaveCount(2);
       assert(await student.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -441,7 +559,7 @@ try {
       await student.screenshot({ path: join(tmp, "mobile.png"), fullPage: true });
     }
   }
-  console.log("Neuf pages vérifiées à quatre largeurs.");
+  console.log("Dix pages vérifiées à quatre largeurs.");
 } finally {
   if (browser) await browser.close();
   db.close();

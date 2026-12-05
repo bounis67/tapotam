@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { SessionProvider, useSession } from "next-auth/react";
+import type { Session } from "next-auth";
 import { UserRound } from "lucide-react";
 
 function SessionControl() {
@@ -22,10 +23,10 @@ function SessionControl() {
     </>
   );
 }
-export function AccountNav() {
+export function AccountNav({ session }: { session: Session | null }) {
   return (
     <nav className="account-navigation" aria-label="Compte">
-      <SessionProvider>
+      <SessionProvider session={session}>
         <SessionControl />
       </SessionProvider>
     </nav>

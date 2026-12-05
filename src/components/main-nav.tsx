@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { Session } from "next-auth";
 import { AccountNav } from "@/features/account/nav";
-export function MainNav() {
+export function MainNav({ session }: { session: Session | null }) {
   const path = usePathname();
   return (
     <>
@@ -29,7 +30,7 @@ export function MainNav() {
           </Link>
         ))}
       </nav>
-      <AccountNav />
+      <AccountNav session={session} />
     </>
   );
 }

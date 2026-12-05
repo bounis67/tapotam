@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getServerSession } from "next-auth";
-import { CalendarDays } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { authOptions } from "@/lib/auth";
+import { canonicalizeLocalAccount } from "@/lib/local-account-origin";
 import { db } from "@/lib/db";
 import { course, findLesson } from "@/features/learn/curriculum";
 import { isDue, dateLabel, reviewDays, passMark } from "@/features/learn/schedule";
@@ -10,6 +11,7 @@ import { TrackNav } from "@/features/learn/track-nav";
 export const metadata = { title: "Mes révisions" };
 export default async function Reviews() {
   const userId = (await getServerSession(authOptions))?.user?.id;
+  if (!userId) await canonicalizeLocalAccount("/reviser");
   const states = userId
     ? await db.lessonProgress.findMany({
         where: { userId, learnedAt: { not: null } },
@@ -22,19 +24,30 @@ export default async function Reviews() {
   const later = known.filter((s) => s.nextReviewAt && !isDue(s, now));
   const finished = known.filter((s) => !s.nextReviewAt);
   return (
-    <main className="shell review-page" id="contenu">
+    <main className="shell review-page review-work" id="contenu">
       <TrackNav review due={due.length} />
-      <header className="review-cover">
+      <header className="recall-spread">
         <div>
-          <p className="eyebrow">Révisions espacées</p>
+          <p className="work-kicker">Le carnet de rappel</p>
           <h1>Mes révisions.</h1>
           <p>
-            Retrouve les gestes déjà appris à J+3, J+7 et J+30. Un rappel réussi à {passMark} % de précision
-            programme le suivant.
+            {due[0]
+              ? "Aujourd’hui, retrouve « " +
+                findLesson(due[0].lessonId)!.title +
+                " » de mémoire sur une nouvelle suite."
+              : later[0]?.nextReviewAt
+                ? "Ton prochain rappel, « " +
+                  findLesson(later[0].lessonId)!.title +
+                  " », est prévu le " +
+                  dateLabel(later[0].nextReviewAt) +
+                  "."
+                : known.length
+                  ? "Tous tes rappels sont terminés. Choisis un geste pour le refaire quand tu en as envie."
+                  : "Après ta première leçon, tu retrouveras ici le même geste dans une suite différente. Le premier rappel arrive trois jours plus tard."}
           </p>
           {due[0] ? (
             <Link className="button primary" href={"/reviser/" + due[0].lessonId}>
-              Commencer la révision
+              Commencer la révision <ArrowRight size={16} />
             </Link>
           ) : (
             <Link
@@ -45,22 +58,23 @@ export default async function Reviews() {
             </Link>
           )}
         </div>
-        <aside>
-          <CalendarDays />
-          <strong>{due.length}</strong>
-          <span>rappel{due.length === 1 ? "" : "s"} à faire</span>
-        </aside>
-      </header>
-      {known.length === 0 ? (
-        <section className="review-empty">
-          <h2>{userId ? "Ton premier rappel viendra après la leçon 1." : "Ton calendrier de révision"}</h2>
+        <div className="recall-timing">
+          <h2>Quand revient un geste ?</h2>
+          <ol>
+            {reviewDays.map((days, i) => (
+              <li key={days}>
+                <strong>J+{days}</strong>
+                <span>Rappel {i + 1}</span>
+              </li>
+            ))}
+          </ol>
           <p>
-            Chaque leçon terminée rejoint ce calendrier. Tu peux continuer à découvrir de nouvelles touches
-            entre les rappels.
+            À {passMark} % de précision, le prochain rappel se programme. Tu peux continuer les leçons entre
+            deux rappels.
           </p>
-          <Link href="/apprendre">Voir les leçons</Link>
-        </section>
-      ) : (
+        </div>
+      </header>
+      {known.length > 0 &&
         [
           { title: "À réviser maintenant", list: due },
           { title: "À venir", list: later },
@@ -99,8 +113,7 @@ export default async function Reviews() {
               </section>
             )
           );
-        })
-      )}
+        })}
     </main>
   );
 }

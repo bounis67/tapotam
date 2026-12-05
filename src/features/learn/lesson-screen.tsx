@@ -23,7 +23,7 @@ export async function LessonScreen({ slug, track }: { slug: string; track: Track
     )
   ) {
     const open = await db.lessonAttempt.findFirst({
-      where: { userId, lessonId: slug, kind: "initial", finishedAt: null },
+      where: { userId, lessonId: slug, kind: "initial", finishedAt: null, replacedBy: null },
       select: { id: true },
     });
     if (!open) redirect("/apprendre");
